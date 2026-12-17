@@ -78,6 +78,7 @@ body{background:#edeef0;color:#222;font-family:-apple-system,BlinkMacSystemFont,
 .app{width:min(1180px,100%);height:min(860px,calc(100dvh - 32px));min-height:560px;margin:16px auto;border:0;border-radius:8px;background:#fff;box-shadow:0 2px 12px #00000012;display:grid;grid-template-columns:250px minmax(0,1fr);grid-template-rows:58px minmax(0,1fr);grid-template-areas:"top top" "side main";overflow:hidden}
 .topbar{grid-area:top;display:flex;align-items:center;gap:20px;padding:0 22px;background:#fff;border-bottom:1px solid #dce1e6;z-index:2}
 .topbrand{display:flex;align-items:center;gap:10px;min-width:220px;color:#0077ff;font-size:21px;font-weight:850;letter-spacing:-.5px}
+.topbrand-copy{display:flex;flex-direction:column;align-items:flex-start;gap:3px;line-height:1}.topbrand-name{font-size:21px;font-weight:850;letter-spacing:-.5px}.topbrand-slogan{font-size:10px;font-weight:850;letter-spacing:1.05px;text-transform:uppercase;color:#6b7d91;white-space:nowrap}.topbrand-mark{flex:none}
 .topbrand-mark{width:32px;height:32px;border-radius:10px;background:#0077ff;color:white;display:grid;place-items:center;font-size:20px;font-weight:900}
 .topbar-search{width:min(360px,45%);height:36px;border-radius:8px;background:#f0f2f5;color:#626d7a;display:flex;align-items:center;gap:9px;padding:0 12px;font-size:13px}
 .topbar-search button{background:transparent;color:#626d7a;padding:0;display:flex;align-items:center;gap:8px;width:100%;text-align:left}
@@ -439,7 +440,7 @@ body{background:linear-gradient(135deg,#edf4fc 0%,#f5f7fb 48%,#eaf1fa 100%);colo
 <div id="authStatus" class="status"></div><p class="muted" style="font-size:12px">Без SMS и подтверждения почты.</p>
 </section></div>
 <div id="appView" class="app hidden">
-<header class="topbar"><div class="topbrand"><span class="topbrand-mark">т</span><span>TuhoChat</span></div><div class="topbar-search"><button id="topFindBtn" type="button">⌕ <span>Поиск людей и диалогов</span></button></div><div class="topbar-right"><button id="topProfileBtn" type="button" title="Мой профиль"><span id="topUserName">Моя страница</span><img id="topAvatar" class="avatar" alt=""></button></div></header>
+<header class="topbar"><div class="topbrand"><span class="topbrand-mark">т</span><span class="topbrand-copy"><span class="topbrand-name">TuhoChat</span><span class="topbrand-slogan">Жизнь ворам</span></span></div><div class="topbar-search"><button id="topFindBtn" type="button">⌕ <span>Поиск людей и диалогов</span></button></div><div class="topbar-right"><button id="topProfileBtn" type="button" title="Мой профиль"><span id="topUserName">Моя страница</span><img id="topAvatar" class="avatar" alt=""></button></div></header>
 <aside class="sidebar">
 <div class="side-head"><div class="brandline">ТУХОЧАТ</div><small>Общение без границ</small></div>
 <div class="me"><img id="myAvatar" class="avatar" alt=""><div class="me-info"><b id="myName">Профиль</b><small id="myLogin"></small></div><button id="profileBtn" class="btn secondary" title="Профиль">⚙</button></div>
