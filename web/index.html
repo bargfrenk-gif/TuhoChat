@@ -700,6 +700,7 @@ const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
 try{await setPersistence(auth,browserLocalPersistence)}catch(e){console.warn('Persistent Safari sign-in could not be enabled',e)}
 const $=id=>document.getElementById(id);
 let currentUser=null,currentProfile={},activeChat=null,activeOther=null,activeChatData=null,replyDraft=null,unsubs=[],messageReactionUnsubs=[],chatsUnsub=null,searchUnsub=null,typingTimer=null,recorder=null,recordChunks=[],recordStarted=0;
+let messageSearchTerm='';
 const publicProfileCache=new Map();
 function cachedPublicProfile(uid){if(!uid)return Promise.resolve(null);if(!publicProfileCache.has(uid)){const task=getDoc(doc(db,'publicProfiles',uid)).then(s=>s.exists()?s.data():{}).catch(e=>{publicProfileCache.delete(uid);throw e});publicProfileCache.set(uid,task)}return publicProfileCache.get(uid)}
 const cloud={name:"xdctb7bz",preset:"tuhochat"};
@@ -958,7 +959,6 @@ function openChatWallpaper(){
 }
 
 /* Conversation tools: in-chat search, forwarding, and reliable navigation */
-let messageSearchTerm='';
 function ensureChatTools(){
  const view=$('chatView');if(!view||view.querySelector('.chat-tools-bar'))return;
  const head=view.querySelector('.chat-head');
