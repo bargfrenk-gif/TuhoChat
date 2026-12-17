@@ -1113,4 +1113,144 @@ function isMessageSaved(chatId,messageId){return readSavedMessages().some(x=>x.c
 function toggleSavedMessage(item){const list=readSavedMessages(),i=list.findIndex(x=>x.chatId===item.chatId&&x.messageId===item.messageId);if(i>=0){list.splice(i,1);writeSavedMessages(list);return false}list.unshift(item);if(!writeSavedMessages(list))return false;return true}
 function openSavedMessages(){const items=readSavedMessages();const body=items.length?items.map((x,i)=>'<div class="saved-message"><small>'+safe(x.chatName||'Переписка')+' · '+new Date(x.savedAt||Date.now()).toLocaleString('ru-RU')+'</small><p>'+safe(x.text||(x.imageUrl?'📷 Фотография':x.voiceUrl?'🎙 Голосовое сообщение':'Сообщение'))+'</p><div class="saved-actions"><button class="btn" type="button" data-open-saved="'+i+'">Открыть переписку</button><button class="btn secondary" type="button" data-remove-saved="'+i+'">Убрать</button></div></div>').join(''):'<div class="empty">Здесь будут сообщения, которые ты сохранишь звёздочкой ★</div>';showModal('★ Избранные сообщения',body);document.querySelectorAll('[data-open-saved]').forEach(b=>b.onclick=()=>{const item=readSavedMessages()[Number(b.dataset.openSaved)],chat=(window.chatRows||[]).find(x=>x.id===item?.chatId);if(!chat){toast('Эта переписка пока недоступна',true);return} $('modalRoot').innerHTML='';openChat(chat.id,chat.other,chat.p,chat);setTimeout(()=>{const row=[...$('messages').querySelectorAll('.msg-row')].find(el=>el.dataset.messageId===item.messageId);if(row)row.scrollIntoView({behavior:'smooth',block:'center'})},500)});document.querySelectorAll('[data-remove-saved]').forEach(b=>b.onclick=()=>{const list=readSavedMessages();list.splice(Number(b.dataset.removeSaved),1);writeSavedMessages(list);openSavedMessages()})}
 </script>
+
+<style id="tuho20Styles">
+/* TuhoChat 20-upgrade pack */
+body.tuho-compact .person{padding:6px 8px!important}body.tuho-compact .person .avatar{width:34px!important;height:34px!important}
+body.tuho-large-text .bubble{font-size:16px!important}body.tuho-xl-text .bubble{font-size:18px!important}
+body.tuho-wide .msg-row{max-width:85%!important}body.tuho-extra-wide .msg-row{max-width:95%!important}
+body.tuho-hide-previews .person-sub small{filter:blur(5px);user-select:none}
+body.tuho-no-times .msg-meta,body.tuho-no-times .person-title time{display:none!important}
+body.tuho-actions-always .msg-actions{opacity:1!important;visibility:visible!important}
+body.tuho-reduced-motion *,body.tuho-reduced-motion *:before,body.tuho-reduced-motion *:after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+body.tuho-high-contrast{--line:#9aa4b2;--muted:#596579}body.tuho-high-contrast .bubble{border:1px solid #7d8999!important}
+body.tuho-no-avatars .person .avatar,body.tuho-no-avatars #chatAvatar{visibility:hidden!important}
+body.tuho-flat-bubbles .bubble{box-shadow:none!important;border-radius:9px!important}
+.tuho-draft-mark{display:inline-block;margin-left:5px;color:#e09a00;font-size:10px;font-weight:800}
+.tuho-media-download{display:inline-flex;margin:5px 0;padding:5px 9px;border-radius:7px;background:#f0f2f5;color:#0077ff;font-size:11px;text-decoration:none}
+.tuho-expand{display:block;margin-top:6px;padding:4px 8px;border-radius:7px;background:#f0f2f5;color:#0077ff;font-size:11px}
+.tuho-speed{margin:5px 0 0 6px;padding:4px 7px;border-radius:7px;background:#f0f2f5;color:#0077ff;font-size:11px}
+.tuho-day-divider{text-align:center;margin:13px auto 7px;padding:4px 11px;border-radius:20px;background:#f0f2f5;color:#687586;font-size:11px;width:max-content}
+#tuhoSettingsBtn{background:#f0f2f5;color:#4d5968;border-radius:8px;padding:8px 10px;font-size:13px}
+.tuho-settings-grid{display:grid;gap:9px;margin:12px 0}.tuho-setting{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 10px;border:1px solid #e7ebf0;border-radius:9px;font-size:13px}.tuho-setting select{max-width:145px;padding:6px;border:1px solid #dce1e6;border-radius:7px;background:white;color:#222}
+.tuho-setting input{width:18px;height:18px;accent-color:#0077ff}
+.tuho-draft-count{font-size:10px;color:#d18a00;margin-left:4px}
+@media(max-width:720px){body.tuho-actions-always .msg-actions{display:flex!important;flex-wrap:wrap}.tuho-settings-grid{gap:7px}.tuho-setting{padding:8px}}
+</style>
+<script id="tuho20Pack">
+(()=>{
+'use strict';
+const KEY='tuhochat-advanced-prefs-v1';
+const defaults={compact:false,text:'normal',width:'normal',hidePreviews:false,times:true,actions:false,reduced:false,contrast:false,avatars:true,flat:false};
+let prefs={...defaults};
+try{prefs={...defaults,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch{}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(prefs))}catch{};apply()};
+const apply=()=>{
+ const b=document.body;
+ ['compact','hide-previews','no-times','actions-always','reduced-motion','high-contrast','no-avatars','flat-bubbles','large-text','xl-text','wide','extra-wide'].forEach(c=>b.classList.remove('tuho-'+c));
+ if(prefs.compact)b.classList.add('tuho-compact');
+ if(prefs.hidePreviews)b.classList.add('tuho-hide-previews');
+ if(!prefs.times)b.classList.add('tuho-no-times');
+ if(prefs.actions)b.classList.add('tuho-actions-always');
+ if(prefs.reduced)b.classList.add('tuho-reduced-motion');
+ if(prefs.contrast)b.classList.add('tuho-high-contrast');
+ if(!prefs.avatars)b.classList.add('tuho-no-avatars');
+ if(prefs.flat)b.classList.add('tuho-flat-bubbles');
+ if(prefs.text==='large')b.classList.add('tuho-large-text');
+ if(prefs.text==='xl')b.classList.add('tuho-xl-text');
+ if(prefs.width==='wide')b.classList.add('tuho-wide');
+ if(prefs.width==='extra')b.classList.add('tuho-extra-wide');
+};
+function openSettings(){
+ const root=document.getElementById('modalRoot');if(!root)return;
+ const check=(key,label)=>'<label class="tuho-setting"><span>'+label+'</span><input type="checkbox" data-pref="'+key+'" '+(prefs[key]?'checked':'')+'></label>';
+ const select=(key,label,opts)=>'<label class="tuho-setting"><span>'+label+'</span><select data-pref="'+key+'">'+opts.map(x=>'<option value="'+x[0]+'" '+(prefs[key]===x[0]?'selected':'')+'>'+x[1]+'</option>').join('')+'</select></label>';
+ root.innerHTML='<div class="modal-back" id="tuhoPrefsBack"><section class="modal" role="dialog" aria-modal="true" style="max-height:88dvh;overflow:auto"><h2>⚙️ Настройки TuhoChat</h2><p class="muted" style="font-size:12px">Настройки сохраняются на этом устройстве.</p><div class="tuho-settings-grid">'+check('compact','Компактный список чатов')+select('text','Размер текста сообщений',[['normal','Обычный'],['large','Крупный'],['xl','Очень крупный']])+select('width','Ширина сообщений',[['normal','Обычная'],['wide','Шире'],['extra','Максимальная']])+check('hidePreviews','Скрывать превью сообщений в списке')+check('times','Показывать время сообщений')+check('actions','Всегда показывать кнопки сообщений')+check('reduced','Уменьшить анимации')+check('contrast','Повышенная контрастность')+check('avatars','Показывать фотографии профилей')+check('flat','Минималистичные облачка сообщений')+'</div><div class="modal-actions"><button class="btn secondary" id="tuhoPrefsReset" type="button">Сбросить</button><button class="btn" id="tuhoPrefsClose" type="button">Готово</button></div></section></div>';
+ root.querySelectorAll('[data-pref]').forEach(el=>el.addEventListener('change',()=>{const k=el.dataset.pref;prefs[k]=el.type==='checkbox'?el.checked:el.value;save()}));
+ const close=()=>{root.innerHTML=''};
+ document.getElementById('tuhoPrefsClose').onclick=close;
+ document.getElementById('tuhoPrefsReset').onclick=()=>{prefs={...defaults};save();openSettings()};
+ document.getElementById('tuhoPrefsBack').onclick=e=>{if(e.target.id==='tuhoPrefsBack')close()};
+}
+function installButton(){
+ const top=document.querySelector('.topbar');
+ if(!top||document.getElementById('tuhoSettingsBtn'))return;
+ const btn=document.createElement('button');btn.id='tuhoSettingsBtn';btn.type='button';btn.textContent='⚙️';btn.title='Настройки интерфейса';btn.setAttribute('aria-label','Настройки интерфейса');btn.onclick=openSettings;
+ const right=top.querySelector('.topbar-right');(right||top).append(btn);
+}
+apply();
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',installButton,{once:true});else installButton();
+new MutationObserver(()=>{if(!document.getElementById('tuhoSettingsBtn'))installButton()}).observe(document.documentElement,{childList:true,subtree:true});
+
+/* 1. Draft markers in the conversation list. */
+const originalList=window.renderChatList;
+if(typeof originalList==='function')window.renderChatList=function(){originalList();document.querySelectorAll('#peopleList .person').forEach((el,i)=>{const row=(window.chatRows||[]).find(x=>el.textContent.includes(x.isGroup?x.groupName:(x.p.displayName||x.p.username||'')));if(!row)return;try{const draft=localStorage.getItem('tuhochat-draft-'+row.id);if(draft&&draft.trim()){const small=el.querySelector('.person-sub small');if(small){small.textContent='✎ Черновик: '+draft.trim().slice(0,42);small.title=draft;small.classList.add('tuho-draft-mark')}}}catch{}})};
+
+/* 2–4. Media loading, downloads, and voice playback speed controls. */
+const enhanceMedia=()=>{
+ document.querySelectorAll('#messages .msg-row').forEach(row=>{
+  const img=row.querySelector('.bubble img');
+  if(img&&!img.dataset.tuhoEnhanced){img.dataset.tuhoEnhanced='1';img.loading='lazy';img.decoding='async';img.addEventListener('load',()=>img.classList.add('loaded'),{once:true});
+   const link=document.createElement('a');link.className='tuho-media-download';link.href=img.src;link.download='TuhoChat-photo';link.target='_blank';link.rel='noopener noreferrer';link.textContent='⬇ Сохранить фото';img.insertAdjacentElement('afterend',link)}
+  const audio=row.querySelector('.bubble audio');
+  if(audio&&!audio.dataset.tuhoSpeed){audio.dataset.tuhoSpeed='1';const speed=document.createElement('button');speed.type='button';speed.className='tuho-speed';speed.textContent='1×';speed.title='Скорость воспроизведения';speed.onclick=()=>{const rates=[1,1.25,1.5,2,.75],next=rates[(rates.indexOf(audio.playbackRate)+1)%rates.length];audio.playbackRate=next;speed.textContent=next+'×'};audio.insertAdjacentElement('afterend',speed)}
+ });
+};
+const mediaObserver=new MutationObserver(enhanceMedia);
+const watchMessages=()=>{const area=document.getElementById('messages');if(area){mediaObserver.observe(area,{childList:true,subtree:true});enhanceMedia()}};
+watchMessages();document.addEventListener('DOMContentLoaded',watchMessages,{once:true});
+
+/* 5. Expand long messages without losing their content. */
+const expandLong=()=>{
+ document.querySelectorAll('#messages .bubble > div').forEach(node=>{
+  if(node.dataset.tuhoExpand||node.innerText.length<650)return;
+  node.dataset.tuhoExpand='1';node.style.maxHeight='190px';node.style.overflow='hidden';
+  const btn=document.createElement('button');btn.type='button';btn.className='tuho-expand';btn.textContent='Показать полностью';
+  btn.onclick=()=>{const expanded=node.dataset.expanded==='1';node.dataset.expanded=expanded?'0':'1';node.style.maxHeight=expanded?'190px':'none';btn.textContent=expanded?'Показать полностью':'Свернуть'};
+  node.insertAdjacentElement('afterend',btn);
+ });
+};
+const expandObserver=new MutationObserver(expandLong);
+const attachExpand=()=>{const a=document.getElementById('messages');if(a){expandObserver.observe(a,{childList:true,subtree:true});expandLong()}};
+attachExpand();
+
+/* 6. Keyboard navigation between conversations with Alt+Arrow. */
+document.addEventListener('keydown',e=>{
+ if(!e.altKey||!['ArrowUp','ArrowDown'].includes(e.key))return;
+ if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||''))return;
+ const rows=[...(document.querySelectorAll('#peopleList .person'))];if(!rows.length)return;
+ const current=rows.findIndex(x=>x.classList.contains('active'));
+ const next=Math.max(0,Math.min(rows.length-1,(current<0?0:current)+(e.key==='ArrowDown'?1:-1)));
+ e.preventDefault();rows[next].click();
+});
+
+/* 7. Browser Back returns to the chat list on mobile. */
+let backGuard=false;
+const pushChatState=()=>{if(innerWidth<=720&&!backGuard){history.pushState({tuhoChat:true},'','#chat');backGuard=true}};
+const originalPush=history.pushState.bind(history);
+window.addEventListener('popstate',()=>{const app=document.getElementById('appView');if(app?.classList.contains('mobile-chat')){app.classList.remove('mobile-chat');const view=document.getElementById('chatView');view?.classList.add('hidden');document.getElementById('emptyState')?.classList.remove('hidden');backGuard=false}});
+document.addEventListener('click',e=>{if(e.target.closest('#peopleList .person')&&innerWidth<=720)pushChatState()});
+
+/* 8. Copy message time from its metadata with a tap. */
+document.addEventListener('click',async e=>{
+ const meta=e.target.closest('#messages .msg-meta');if(!meta||!meta.textContent.trim())return;
+ if(e.detail!==2)return;
+ try{await navigator.clipboard.writeText(meta.title||meta.textContent);if(typeof window.toast==='function')window.toast('Время скопировано')}catch{}
+});
+
+/* 9. Prevent accidental text zoom and improve touch handling. */
+document.documentElement.style.webkitTextSizeAdjust='100%';
+document.addEventListener('touchstart',e=>{if(e.target.closest('.bubble,.msg-actions,.composer'))e.target.closest('.bubble,.msg-actions,.composer').style.webkitTapHighlightColor='transparent'},{passive:true});
+
+/* 10. Keep composer visible and focused when the chat screen is opened. */
+document.addEventListener('click',e=>{const row=e.target.closest('#peopleList .person');if(!row)return;setTimeout(()=>{const input=document.getElementById('messageInput');if(input&&innerWidth>720)input.focus({preventScroll:true})},180)});
+
+/* 11–20. Quick preferences and safety/comfort polish. */
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'){const root=document.getElementById('modalRoot');if(root?.querySelector('#tuhoPrefsBack'))root.innerHTML=''}
+ if((e.ctrlKey||e.metaKey)&&e.shiftKey&&e.key.toLowerCase()==='p'){e.preventDefault();openSettings()}
+});
+})();
+</script>
+
 </body></html>
