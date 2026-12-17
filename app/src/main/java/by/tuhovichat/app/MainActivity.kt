@@ -3,17 +3,18 @@ package by.tuhovichat.app
 
 import android.app.Activity
 import android.os.Bundle
-import android.graphics.Color
-import android.view.Gravity
-import android.widget.*
+import android.content.Context
 import android.content.ClipData
 import android.content.ClipboardManager
-import android.content.Context
+import android.graphics.Color
+import android.view.Gravity
+import android.view.View
+import android.widget.*
 import com.google.firebase.FirebaseException
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.PhoneAuthCredential
 import com.google.firebase.auth.PhoneAuthOptions
 import com.google.firebase.auth.PhoneAuthProvider
-import com.google.firebase.auth.PhoneAuthCredential
 import java.util.concurrent.TimeUnit
 
 class MainActivity : Activity() {
@@ -23,164 +24,212 @@ class MainActivity : Activity() {
     private lateinit var codeInput: EditText
     private lateinit var status: TextView
     private lateinit var logView: TextView
-    private var verificationId: String? = null
+    private lateinit var prefs: android.content.SharedPreferences
 
-    private val logs = StringBuilder()
+    private var verificationId: String? = null
+    private var logs = StringBuilder()
+
+    private fun saveLog(message: String) {
+        val line = "${System.currentTimeMillis()}: $message"
+        logs.append(line).append("\n")
+        prefs.edit().putString("logs", logs.toString()).commit()
+        runOnUiThread {
+            logView.text = logs.toString()
+            status.text = message
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        prefs = getSharedPreferences("tuhochat_data", Context.MODE_PRIVATE)
+        auth = FirebaseAuth.getInstance()
+
+        logs = StringBuilder(
+            prefs.getString("logs", "") ?: ""
+        )
+
+        val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
+
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
-            saveLog("CRASH", error)
-            android.os.Process.killProcess(android.os.Process.myPid())
+            try {
+                val trace = android.util.Log.getStackTraceString(error)
+                prefs.edit()
+                    .putString("last_crash", trace)
+                    .commit()
+            } catch (_: Exception) {
+            }
+
+            previousHandler?.uncaughtException(thread, error)
         }
 
-        try {
-            auth = FirebaseAuth.getInstance()
-            buildScreen()
-            saveMessage("Приложение запущено")
-        } catch (e: Exception) {
-            saveLog("ON CREATE", e)
-            showError(e)
+        createScreen()
+
+        val savedCrash = prefs.getString("last_crash", null)
+        if (!savedCrash.isNullOrEmpty()) {
+            logs.append("\nПОСЛЕДНЯЯ ОШИБКА:\n")
+                .append(savedCrash)
+            prefs.edit().remove("last_crash").commit()
         }
+
+        logView.text = logs.toString()
+
+        phoneInput.setText(
+            prefs.getString("phone", "") ?: ""
+        )
     }
 
-    private fun buildScreen() {
-        val layout = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(24, 24, 24, 24)
-            setBackgroundColor(Color.rgb(18, 24, 38))
+    private fun createScreen() {
+        val scroll = ScrollView(this)
+        val layout = LinearLayout(this)
+        layout.orientation = LinearLayout.VERTICAL
+        layout.setPadding(28, 35, 28, 35)
+        layout.setBackgroundColor(Color.WHITE)
+
+        scroll.addView(layout)
+        setContentView(scroll)
+
+        fun addText(text: String, size: Float) {
+            val view = TextView(this)
+            view.text = text
+            view.textSize = size
+            view.setTextColor(Color.BLACK)
+            view.setPadding(0, 12, 0, 12)
+            layout.addView(view)
         }
 
-        val title = TextView(this).apply {
-            text = "ТУХОЧАТ"
-            textSize = 30f
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
+        fun addButton(text: String, action: () -> Unit) {
+            val button = Button(this)
+            button.text = text
+            button.setOnClickListener { action() }
+            layout.addView(button)
         }
 
-        phoneInput = EditText(this).apply {
-            hint = "Номер: +375XXXXXXXXX"
-            setTextColor(Color.WHITE)
-            setHintTextColor(Color.LTGRAY)
-            inputType = 3
-        }
+        addText("ТУХОЧАТ", 28f)
+        addText("Вход по номеру телефона", 18f)
 
-        val sendButton = Button(this).apply {
-            text = "Получить SMS-код"
-            setOnClickListener { sendCode() }
-        }
-
-        codeInput = EditText(this).apply {
-            hint = "Код из SMS"
-            setTextColor(Color.WHITE)
-            setHintTextColor(Color.LTGRAY)
-            inputType = 2
-        }
-
-        val verifyButton = Button(this).apply {
-            text = "Подтвердить код"
-            setOnClickListener { verifyCode() }
-        }
-
-        status = TextView(this).apply {
-            text = "Введите номер телефона"
-            textSize = 15f
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
-        }
-
-        logView = TextView(this).apply {
-            textSize = 12f
-            setTextColor(Color.YELLOW)
-            setPadding(0, 16, 0, 16)
-        }
-
-        val copyButton = Button(this).apply {
-            text = "Скопировать журнал ошибок"
-            setOnClickListener {
-                val clipboard =
-                    getSystemService(Context.CLIPBOARD_SERVICE)
-                        as ClipboardManager
-                clipboard.setPrimaryClip(
-                    ClipData.newPlainText("TuhoChat log", logs.toString())
-                )
-                status.text = "Журнал скопирован"
-            }
-        }
-
-        layout.addView(title)
+        phoneInput = EditText(this)
+        phoneInput.hint = "+375XXXXXXXXX"
+        phoneInput.inputType = 3
+        phoneInput.setSingleLine(true)
         layout.addView(phoneInput)
-        layout.addView(sendButton)
-        layout.addView(codeInput)
-        layout.addView(verifyButton)
-        layout.addView(status)
-        layout.addView(logView)
-        layout.addView(copyButton)
 
-        setContentView(ScrollView(this).apply {
-            addView(layout)
-        })
-    }
+        phoneInput.addTextChangedListener(
+            object : android.text.TextWatcher {
+                override fun beforeTextChanged(
+                    s: CharSequence?, start: Int,
+                    count: Int, after: Int
+                ) {}
 
-    private fun saveMessage(message: String) {
-        logs.append("\n").append(message)
-        runOnUiThread {
-            logView.text = logs.toString()
-        }
-    }
+                override fun onTextChanged(
+                    s: CharSequence?, start: Int,
+                    before: Int, count: Int
+                ) {
+                    prefs.edit()
+                        .putString("phone", s.toString())
+                        .apply()
+                }
 
-    private fun saveLog(label: String, error: Throwable) {
-        val message = "\n$label: ${error.javaClass.name}\n" +
-            "${error.localizedMessage}\n" +
-            error.stackTraceToString()
-
-        logs.append(message)
-
-        try {
-            openFileOutput("tuhochat_errors.txt", MODE_APPEND).use {
-                it.write(message.toByteArray())
+                override fun afterTextChanged(
+                    s: android.text.Editable?
+                ) {}
             }
-        } catch (_: Exception) {
+        )
+
+        addButton("Получить SMS-код") {
+            sendCode()
         }
 
-        runOnUiThread {
-            logView.text = logs.toString()
-            status.text = "$label: ${error.localizedMessage}"
-        }
-    }
+        codeInput = EditText(this)
+        codeInput.hint = "Введите SMS-код"
+        codeInput.inputType = 2
+        codeInput.setSingleLine(true)
+        layout.addView(codeInput)
 
-    private fun showError(error: Throwable) {
-        status.text = "Ошибка: ${error.localizedMessage}"
+        addButton("Подтвердить код") {
+            signIn()
+        }
+
+        status = TextView(this)
+        status.text = "Введите номер телефона"
+        status.textSize = 16f
+        status.setTextColor(Color.BLACK)
+        status.setPadding(0, 20, 0, 20)
+        layout.addView(status)
+
+        addText("Журнал диагностики", 18f)
+
+        logView = TextView(this)
+        logView.textSize = 12f
+        logView.setTextColor(Color.DKGRAY)
+        layout.addView(logView)
+
+        addButton("Скопировать журнал ошибок") {
+            val clipboard =
+                getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+            clipboard.setPrimaryClip(
+                ClipData.newPlainText("TuhoChat logs", logs.toString())
+            )
+            Toast.makeText(
+                this, "Журнал скопирован",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+
+        addButton("Очистить журнал") {
+            logs.clear()
+            prefs.edit()
+                .remove("logs")
+                .remove("last_crash")
+                .apply()
+            logView.text = ""
+            status.text = "Журнал очищен"
+        }
     }
 
     private fun sendCode() {
         val phone = phoneInput.text.toString().trim()
 
-        if (!phone.startsWith("+") || phone.length < 8) {
-            status.text = "Введите номер в международном формате"
+        if (phone.isEmpty() || !phone.startsWith("+")) {
+            status.text = "Введите номер с кодом страны"
             return
         }
 
-        status.text = "1/3: Подготовка Firebase..."
-        saveMessage("Начат запрос SMS для номера $phone")
+        prefs.edit().putString("phone", phone).apply()
+
+        saveLog("Начат запрос SMS для номера $phone")
+        status.text = "Отправляем запрос..."
 
         try {
-            val callbacks =
-                object : PhoneAuthProvider.OnVerificationStateChangedCallbacks() {
+            val options = PhoneAuthOptions.newBuilder(auth)
+                .setPhoneNumber(phone)
+                .setTimeout(60L, TimeUnit.SECONDS)
+                .setActivity(this)
+                .setCallbacks(object :
+                    PhoneAuthProvider.OnVerificationStateChangedCallbacks() {
 
                     override fun onVerificationCompleted(
                         credential: PhoneAuthCredential
                     ) {
-                        saveMessage("Автоматическое подтверждение")
-                        signIn(credential)
+                        saveLog("Автоматическое подтверждение телефона")
+                        auth.signInWithCredential(credential)
+                            .addOnCompleteListener { task ->
+                                if (task.isSuccessful) {
+                                    saveLog("Вход выполнен успешно")
+                                } else {
+                                    saveLog(
+                                        "Ошибка входа: ${task.exception}"
+                                    )
+                                }
+                            }
                     }
 
                     override fun onVerificationFailed(
                         e: FirebaseException
                     ) {
-                        saveLog("FIREBASE VERIFICATION FAILED", e)
+                        saveLog(
+                            "FIREBASE ERROR: ${e.javaClass.name}: ${e.message}"
+                        )
                     }
 
                     override fun onCodeSent(
@@ -188,65 +237,58 @@ class MainActivity : Activity() {
                         token: PhoneAuthProvider.ForceResendingToken
                     ) {
                         verificationId = id
-                        saveMessage("Firebase сообщил: код отправлен")
-                        runOnUiThread {
-                            status.text = "Код отправлен! Введите его ниже."
-                        }
+                        saveLog("SMS-код отправлен")
+                        status.text = "Введите полученный код"
                     }
 
                     override fun onCodeAutoRetrievalTimeOut(id: String) {
                         verificationId = id
-                        saveMessage("Время автоматического получения кода истекло")
+                        saveLog("Время автоматического получения кода истекло")
                     }
-                }
-
-            val options = PhoneAuthOptions.newBuilder(auth)
-                .setPhoneNumber(phone)
-                .setTimeout(60L, TimeUnit.SECONDS)
-                .setActivity(this)
-                .setCallbacks(callbacks)
+                })
                 .build()
 
-            status.text = "2/3: Отправляем запрос Firebase..."
-            saveMessage("Вызов verifyPhoneNumber")
-
+            saveLog("Вызов verifyPhoneNumber")
             PhoneAuthProvider.verifyPhoneNumber(options)
-
-            saveMessage("Вызов verifyPhoneNumber завершён")
+            saveLog("Вызов verifyPhoneNumber завершён")
 
         } catch (e: Exception) {
-            saveLog("VERIFY PHONE NUMBER EXCEPTION", e)
+            saveLog("ОШИБКА ЗАПРОСА: ${e.javaClass.name}: ${e.message}")
         }
     }
 
-    private fun verifyCode() {
+    private fun signIn() {
         val id = verificationId
-        val code = codeInput.text.toString().trim()
 
-        if (id == null || code.isEmpty()) {
+        if (id == null) {
             status.text = "Сначала запросите SMS-код"
             return
         }
 
-        signIn(PhoneAuthProvider.getCredential(id, code))
-    }
+        val code = codeInput.text.toString().trim()
 
-    private fun signIn(credential: PhoneAuthCredential) {
+        if (code.isEmpty()) {
+            status.text = "Введите SMS-код"
+            return
+        }
+
         try {
+            val credential =
+                PhoneAuthProvider.getCredential(id, code)
+
             auth.signInWithCredential(credential)
-                .addOnCompleteListener(this) { task ->
+                .addOnCompleteListener { task ->
                     if (task.isSuccessful) {
-                        status.text = "Добро пожаловать в ТУХОЧАТ!"
-                        saveMessage("Вход успешен")
+                        saveLog("ПОЛЬЗОВАТЕЛЬ УСПЕШНО ВОШЁЛ")
+                        status.text = "Вы успешно вошли!"
                     } else {
-                        val error = task.exception
-                        if (error != null) {
-                            saveLog("SIGN IN FAILED", error)
-                        }
+                        saveLog(
+                            "ОШИБКА ПОДТВЕРЖДЕНИЯ: ${task.exception}"
+                        )
                     }
                 }
         } catch (e: Exception) {
-            saveLog("SIGN IN EXCEPTION", e)
+            saveLog("ОШИБКА КОДА: ${e.message}")
         }
     }
 }
