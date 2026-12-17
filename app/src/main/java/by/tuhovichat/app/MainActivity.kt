@@ -5,8 +5,8 @@ import android.app.Activity
 import android.os.Bundle
 import android.graphics.Color
 import android.view.Gravity
-import android.view.ViewGroup
 import android.widget.*
+import com.google.firebase.FirebaseException
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.PhoneAuthOptions
 import com.google.firebase.auth.PhoneAuthProvider
@@ -99,24 +99,29 @@ class MainActivity : Activity() {
 
         status.text = "Отправляем SMS..."
 
-        val callbacks = object : PhoneAuthProvider.OnVerificationStateChangedCallbacks() {
+        val callbacks =
+            object : PhoneAuthProvider.OnVerificationStateChangedCallbacks() {
 
-            override fun onVerificationCompleted(credential: PhoneAuthCredential) {
-                signIn(credential)
-            }
+                override fun onVerificationCompleted(
+                    credential: PhoneAuthCredential
+                ) {
+                    signIn(credential)
+                }
 
-            override fun onVerificationFailed(e: Exception) {
-                status.text = "Ошибка: ${e.localizedMessage}"
-            }
+                override fun onVerificationFailed(
+                    e: FirebaseException
+                ) {
+                    status.text = "Ошибка: ${e.localizedMessage}"
+                }
 
-            override fun onCodeSent(
-                id: String,
-                token: PhoneAuthProvider.ForceResendingToken
-            ) {
-                verificationId = id
-                status.text = "Код отправлен! Введите его ниже."
+                override fun onCodeSent(
+                    id: String,
+                    token: PhoneAuthProvider.ForceResendingToken
+                ) {
+                    verificationId = id
+                    status.text = "Код отправлен! Введите его ниже."
+                }
             }
-        }
 
         val options = PhoneAuthOptions.newBuilder(auth)
             .setPhoneNumber(phone)
@@ -146,7 +151,8 @@ class MainActivity : Activity() {
                 if (task.isSuccessful) {
                     status.text = "Добро пожаловать в ТУХОЧАТ!"
                 } else {
-                    status.text = "Не удалось войти: ${task.exception?.localizedMessage}"
+                    status.text =
+                        "Не удалось войти: ${task.exception?.localizedMessage}"
                 }
             }
     }
