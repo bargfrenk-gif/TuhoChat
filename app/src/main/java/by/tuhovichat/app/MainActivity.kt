@@ -396,9 +396,9 @@ class MainActivity : Activity() {
                     val bio = profile.getString("bio")?.takeIf { it.isNotBlank() }
                     val details = buildString {
                         append(name)
-                        if (login.isNotBlank()) append("\\n@$login")
-                        if (bio != null) append("\\n\\n$bio")
-                        append("\\n\\nID: ${current.uid}")
+                        if (login.isNotBlank()) append("\n@$login")
+                        if (bio != null) append("\n\n$bio")
+                        append("\n\nID: ${current.uid}")
                     }
 
                     AlertDialog.Builder(this)
