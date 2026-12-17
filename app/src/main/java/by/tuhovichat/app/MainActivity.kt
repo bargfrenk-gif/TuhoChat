@@ -37,6 +37,7 @@ class MainActivity : Activity() {
 
     private var photoTarget: String? = null
     private var pendingChatId: String? = null
+    private var pendingUsername: String? = null
     private var profileImageView: ImageView? = null
 
     private val handler = Handler(Looper.getMainLooper())
@@ -552,7 +553,7 @@ class MainActivity : Activity() {
         }
         val usernameInput = EditText(this).apply {
             hint = "Новый логин"
-            singleLine = true
+            setSingleLine(true)
             inputType = InputType.TYPE_CLASS_TEXT
         }
         val passwordInput = EditText(this).apply {
