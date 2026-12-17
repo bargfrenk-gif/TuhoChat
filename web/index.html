@@ -461,7 +461,18 @@ body.tuho-dark .composer{border-top-color:#2a3746}
 body.tuho-dark .composer .field{background:#243242;color:#edf3fa}
 body.tuho-dark .chat-tools-bar,body.tuho-dark .chat-search{background:#17212d!important;color:#e8edf4!important;border-color:#2a3746!important}
 @media(max-width:720px){.theme-toggle{width:34px;height:34px}.me{gap:9px}}
-\n</style>
+\n
+/* Notifications and media lightbox */
+.notify-toggle{width:34px;height:34px;flex:none;padding:0!important;border-radius:10px!important;font-size:15px!important}
+.notify-toggle.enabled{background:#e7f3ff!important;color:#0878f9!important;border-color:#b8d9ff!important}
+body.tuho-dark .notify-toggle.enabled{background:#183c5d!important;color:#8fc7ff!important;border-color:#28577f!important}
+.media-lightbox{position:fixed;inset:0;z-index:10000;background:rgba(5,10,18,.92);display:flex;align-items:center;justify-content:center;padding:22px;backdrop-filter:blur(8px)}
+.media-lightbox img{max-width:100%;max-height:90vh;object-fit:contain;border-radius:12px;box-shadow:0 18px 60px #0008}
+.media-lightbox button{position:absolute;top:18px;right:18px;width:42px;height:42px;border:0;border-radius:50%;background:#ffffff22;color:#fff;font-size:28px}
+.messages .bubble img{cursor:zoom-in;transition:transform .18s}
+.messages .bubble img:hover{transform:scale(1.015)}
+
+</style>
 </head>
 <body>
 <div id="authView" class="shell"><section class="auth">
@@ -477,7 +488,7 @@ body.tuho-dark .chat-tools-bar,body.tuho-dark .chat-search{background:#17212d!im
 <header class="topbar"><div class="topbrand"><span class="topbrand-mark">т</span><span class="topbrand-copy"><span class="topbrand-name">TuhoChat</span><span class="topbrand-slogan">Жизнь ворам</span></span></div><div class="topbar-search"><button id="topFindBtn" type="button">⌕ <span>Поиск людей и диалогов</span></button></div><div class="topbar-right"><button id="topProfileBtn" type="button" title="Мой профиль"><span id="topUserName">Моя страница</span><img id="topAvatar" class="avatar" alt=""></button></div></header>
 <aside class="sidebar">
 <div class="side-head"><div class="brandline">ТУХОЧАТ</div><small>Общение без границ</small></div>
-<div class="me"><img id="myAvatar" class="avatar" alt=""><div class="me-info"><b id="myName">Профиль</b><small id="myLogin"></small></div><button id="profileBtn" class="btn secondary" title="Профиль">⚙</button><button id="themeToggle" class="btn secondary theme-toggle" type="button" title="Переключить тему" aria-label="Переключить тему">🌙</button></div>
+<div class="me"><img id="myAvatar" class="avatar" alt=""><div class="me-info"><b id="myName">Профиль</b><small id="myLogin"></small></div><button id="profileBtn" class="btn secondary" title="Профиль">⚙</button><button id="notifyToggle" class="btn secondary notify-toggle" type="button" title="Включить уведомления" aria-label="Включить уведомления">🔔</button><button id="themeToggle" class="btn secondary theme-toggle" type="button" title="Переключить тему" aria-label="Переключить тему">🌙</button></div>
 <div class="side-actions"><button id="findBtn" class="btn">＋ Найти</button><button id="createGroupBtn" class="btn secondary" type="button">👥 Беседа</button><button id="logout" class="btn secondary">Выйти</button></div>
 <div class="search-wrap"><input id="searchPeople" class="field" placeholder="Поиск переписок..."></div>
 <div id="peopleList" class="list"><div class="empty">Пока нет переписок</div></div>
@@ -566,7 +577,7 @@ async function updateChatPreview(chatId,preview){try{await updateDoc(doc(db,'cha
 function openChat(id,other,p,chatInfo=null){stopListeners();if(activeChat!==id)clearReply();messageSearchTerm='';activeChat=id;try{$('messageInput').value=localStorage.getItem('tuhochat-draft-'+id)||''}catch{$('messageInput').value=''}activeOther=other;activeChatData=chatInfo||{type:'direct',participants:[currentUser.uid,other]};ensureChatTools();if($('chatSearchInput'))$('chatSearchInput').value='';if($('chatSearchPanel'))$('chatSearchPanel').classList.remove('show');$('appView').classList.add('mobile-chat');$('emptyState').classList.add('hidden');$('chatView').classList.remove('hidden');const group=activeChatData?.isGroup||activeChatData?.type==='group';$('chatName').textContent=group?(activeChatData.groupName||activeChatData.name||'Новая беседа'):(p.displayName||p.username||'Пользователь');if(group){$('chatAvatar').removeAttribute('src');$('chatAvatar').classList.add('group-avatar');$('chatAvatar').textContent='👥';$('chatPresence').textContent=(activeChatData.memberCount||activeChatData.participants?.length||2)+' участников';}else{$('chatAvatar').classList.remove('group-avatar');$('chatAvatar').textContent='';avatar($('chatAvatar'),p);$('chatPresence').textContent=p.isOnline?'🟢 В сети':'⚪ Был недавно';}$('chatAvatar').onclick=viewOtherProfile;$('chatName').onclick=viewOtherProfile;$('chatProfileBtn').onclick=viewOtherProfile;$('messages').innerHTML='';markChatRead(id);renderChatList();
 if(!group)unsubs.push(onSnapshot(doc(db,'publicProfiles',other),s=>{const v=s.data()||{};$('chatName').textContent=v.displayName||v.username||'Пользователь';$('chatPresence').textContent=v.isOnline?'🟢 В сети':'⚪ Был недавно';avatar($('chatAvatar'),v)}));
 unsubs.push(onSnapshot(doc(db,'chats',id),s=>{const data=s.data()||{},uid=data.typingUid;if(data.type==='group'||(data.participants||[]).length>2){activeChatData={...activeChatData,...data,isGroup:true};$('chatName').textContent=data.name||'Новая беседа';$('chatPresence').textContent=(data.participants||[]).length+' участников';}else if(activeChatData)activeChatData={...activeChatData,...data};$('typing').textContent=uid&&uid!==currentUser.uid?'✍️ Печатает...':''}));
-unsubs.push(onSnapshot(query(collection(db,'chats',id,'messages'),orderBy('createdAt','asc')),snap=>{renderMessages(id,snap.docs);markChatRead(id)}));
+let firstMessageSnapshot=true;unsubs.push(onSnapshot(query(collection(db,'chats',id,'messages'),orderBy('createdAt','asc')),snap=>{if(!firstMessageSnapshot) snap.docChanges().filter(c=>c.type==='added').forEach(c=>notifyIncomingMessage(c.doc.data(),id));firstMessageSnapshot=false;renderMessages(id,snap.docs);markChatRead(id)}));
 $('messageInput').focus()}
 function renderMessages(chatId,docs){
  const area=$('messages'),near=area.scrollHeight-area.scrollTop-area.clientHeight<140;
@@ -645,6 +656,36 @@ async function forwardMessage(message,sourceChatId){
 function cleanup(){stopListeners();chatsUnsub?.();searchUnsub?.();if(currentUser)setPresence(false)}
 
 /* Small quality-of-life interactions */
+
+/* Browser notifications: permission is requested only after a user tap. */
+function notifyIncomingMessage(message,chatId){
+ if(!message||message.senderId===currentUser?.uid||localStorage.getItem('tuhochat-notifications')!=='on')return;
+ if(!('Notification'in window)||Notification.permission!=='granted')return;
+ const row=(window.chatRows||[]).find(x=>x.id===chatId);
+ const sender=row?.isGroup?(row.groupName||'Беседа'):(row?.p?.displayName||row?.p?.username||'Новое сообщение');
+ const body=message.text||(message.imageUrl?'📷 Фото':message.voiceUrl?'🎙 Голосовое сообщение':'Новое сообщение');
+ try{const n=new Notification('TuhoChat · '+sender,{body:String(body).slice(0,120),tag:'tuho-'+chatId});n.onclick=()=>{window.focus();n.close()}}catch(e){console.debug('Notification unavailable',e)}
+}
+$('notifyToggle').onclick=async()=>{
+ if(!('Notification'in window)){toast('Браузер не поддерживает уведомления',true);return}
+ if(Notification.permission==='denied'){toast('Разреши уведомления для сайта в настройках браузера',true);return}
+ try{
+  const permission=Notification.permission==='granted'?'granted':await Notification.requestPermission();
+  if(permission==='granted'){localStorage.setItem('tuhochat-notifications','on');$('notifyToggle').classList.add('enabled');$('notifyToggle').textContent='🔔';$('notifyToggle').title='Уведомления включены';toast('Уведомления включены')}
+  else{localStorage.setItem('tuhochat-notifications','off');toast('Разрешение на уведомления не выдано',true)}
+ }catch(e){toast('Не удалось включить уведомления',true)}
+};
+if(localStorage.getItem('tuhochat-notifications')==='on'){$('notifyToggle').classList.add('enabled');$('notifyToggle').title='Уведомления включены'}
+document.addEventListener('click',e=>{
+ const image=e.target.closest('.messages .bubble img');
+ if(!image)return;
+ const overlay=document.createElement('div');overlay.className='media-lightbox';overlay.innerHTML='<button type="button" aria-label="Закрыть">×</button><img alt="Фото в полном размере">';
+ overlay.querySelector('img').src=image.src;
+ const close=()=>overlay.remove();overlay.querySelector('button').onclick=close;overlay.onclick=ev=>{if(ev.target===overlay)close()};
+ document.addEventListener('keydown',function esc(ev){if(ev.key==='Escape'){close();document.removeEventListener('keydown',esc)}},{once:true});
+ document.body.append(overlay);
+});
+
 function toast(message,isError=false){let node=document.getElementById('tuhoToast');if(!node){node=document.createElement('div');node.id='tuhoToast';node.className='status-toast';node.setAttribute('role','status');node.setAttribute('aria-live','polite');document.body.append(node)}node.textContent=message;node.classList.toggle('error',!!isError);node.classList.add('show');clearTimeout(window.__tuhoToastTimer);window.__tuhoToastTimer=setTimeout(()=>node.classList.remove('show'),2600)}
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();if(!document.getElementById('appView').classList.contains('hidden')){const search=document.getElementById('searchPeople');if(search){search.focus();search.select()}}}if(e.key==='Escape'){document.getElementById('modalRoot').innerHTML='';document.querySelector('.emoji-menu')?.remove()}});
 document.addEventListener('dblclick',async e=>{const bubble=e.target.closest('.bubble');if(!bubble)return;const text=bubble.innerText?.trim();if(!text)return;try{await navigator.clipboard.writeText(text);toast('Текст сообщения скопирован')}catch{}});
