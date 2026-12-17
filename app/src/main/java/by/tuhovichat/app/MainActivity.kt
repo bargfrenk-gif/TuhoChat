@@ -46,6 +46,16 @@ class MainActivity : Activity() {
 
     private val PICK_IMAGE_REQUEST = 1001
 
+    private var voiceRecorder: android.media.MediaRecorder? = null
+    private var voiceRecordingFile: java.io.File? = null
+    private var voiceRecordingStartedAt: Long = 0L
+    private var voiceRecordingChatId: String? = null
+    private var voiceRecordingStatus: TextView? = null
+    private var voiceRecordButton: Button? = null
+    private var voicePlayer: android.media.MediaPlayer? = null
+    private var voicePlaybackButton: Button? = null
+    private val RECORD_AUDIO_REQUEST = 2002
+
     private val navy = Color.rgb(20, 33, 61)
     private val orange = Color.rgb(252, 163, 17)
     private val background = Color.rgb(244, 246, 251)
@@ -900,6 +910,182 @@ class MainActivity : Activity() {
                     }
             }
             .show()
+    }
+
+
+    private fun toggleVoiceRecording(chatId: String, status: TextView, button: Button) {
+        if (voiceRecorder != null) {
+            stopAndSendVoice(status, button)
+            return
+        }
+
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            voiceRecordingChatId = chatId
+            voiceRecordingStatus = status
+            voiceRecordButton = button
+            requestPermissions(
+                arrayOf(android.Manifest.permission.RECORD_AUDIO),
+                RECORD_AUDIO_REQUEST
+            )
+            return
+        }
+        startVoiceRecording(chatId, status, button)
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == RECORD_AUDIO_REQUEST) {
+            val chatId = voiceRecordingChatId
+            val status = voiceRecordingStatus
+            val button = voiceRecordButton
+            voiceRecordingChatId = null
+            voiceRecordingStatus = null
+            voiceRecordButton = null
+            if (grantResults.isNotEmpty() &&
+                grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED &&
+                chatId != null && status != null && button != null
+            ) {
+                startVoiceRecording(chatId, status, button)
+            } else {
+                status?.text = "Нужен доступ к микрофону для записи"
+            }
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun startVoiceRecording(chatId: String, status: TextView, button: Button) {
+        try {
+            val file = java.io.File(cacheDir, "voice_${System.currentTimeMillis()}.m4a")
+            val recorder = if (android.os.Build.VERSION.SDK_INT >= 31) {
+                android.media.MediaRecorder(this)
+            } else {
+                android.media.MediaRecorder()
+            }
+            recorder.setAudioSource(android.media.MediaRecorder.AudioSource.MIC)
+            recorder.setOutputFormat(android.media.MediaRecorder.OutputFormat.MPEG_4)
+            recorder.setAudioEncoder(android.media.MediaRecorder.AudioEncoder.AAC)
+            recorder.setAudioEncodingBitRate(96000)
+            recorder.setAudioSamplingRate(44100)
+            recorder.setOutputFile(file.absolutePath)
+            recorder.prepare()
+            recorder.start()
+
+            voiceRecorder = recorder
+            voiceRecordingFile = file
+            voiceRecordingStartedAt = System.currentTimeMillis()
+            voiceRecordingChatId = chatId
+            voiceRecordingStatus = status
+            voiceRecordButton = button
+            button.text = "■  Остановить и отправить"
+            button.background = rounded(Color.rgb(190, 45, 55), 16)
+            button.setTextColor(Color.WHITE)
+            status.text = "🔴 Идёт запись… нажми кнопку для отправки"
+        } catch (e: Exception) {
+            releaseVoiceRecorder()
+            status.text = "Не удалось начать запись: ${e.message ?: "ошибка"}"
+            button.text = "🎙 Записать голосовое"
+        }
+    }
+
+    private fun stopAndSendVoice(status: TextView, button: Button) {
+        val recorder = voiceRecorder ?: return
+        val file = voiceRecordingFile
+        val chatId = voiceRecordingChatId
+        val duration = (System.currentTimeMillis() - voiceRecordingStartedAt).coerceAtLeast(0L)
+
+        try {
+            recorder.stop()
+        } catch (_: Exception) {
+            file?.delete()
+            status.text = "Запись слишком короткая. Попробуй ещё раз."
+            releaseVoiceRecorder()
+            button.text = "🎙 Записать голосовое"
+            button.background = rounded(navy, 16)
+            return
+        } finally {
+            recorder.reset()
+            recorder.release()
+            voiceRecorder = null
+        }
+
+        voiceRecordingFile = null
+        voiceRecordingChatId = null
+        button.text = "🎙 Записать голосовое"
+        button.background = rounded(navy, 16)
+        button.setTextColor(Color.WHITE)
+
+        if (file == null || chatId == null || !file.exists() || file.length() < 512) {
+            file?.delete()
+            status.text = "Не удалось сохранить запись"
+            return
+        }
+
+        status.text = "Отправляем голосовое…"
+        VoiceMessageUploader.upload(this, Uri.fromFile(file)) { audioUrl, error ->
+            file.delete()
+            if (error != null || audioUrl.isNullOrBlank()) {
+                status.text = "Ошибка отправки: ${error ?: "неизвестная ошибка"}"
+                return@upload
+            }
+            val user = auth.currentUser ?: return@upload
+            db.collection("chats").document(chatId).collection("messages")
+                .add(
+                    mapOf(
+                        "senderId" to user.uid,
+                        "text" to "",
+                        "type" to "voice",
+                        "voiceUrl" to audioUrl,
+                        "voiceDurationMs" to duration,
+                        "createdAt" to FieldValue.serverTimestamp()
+                    )
+                )
+                .addOnSuccessListener { status.text = "Голосовое отправлено ✓" }
+                .addOnFailureListener { status.text = "Ошибка отправки: ${it.message}" }
+        }
+    }
+
+    private fun releaseVoiceRecorder() {
+        try { voiceRecorder?.stop() } catch (_: Exception) {}
+        try { voiceRecorder?.release() } catch (_: Exception) {}
+        voiceRecorder = null
+        voiceRecordingFile?.delete()
+        voiceRecordingFile = null
+        voiceRecordingChatId = null
+    }
+
+    private fun playVoiceMessage(url: String, button: Button) {
+        try {
+            voicePlayer?.release()
+            voicePlayer = android.media.MediaPlayer().apply {
+                setDataSource(url)
+                setOnPreparedListener {
+                    it.start()
+                    button.text = "⏸  Воспроизводится…"
+                }
+                setOnCompletionListener {
+                    button.text = "▶  Прослушать голосовое"
+                    it.release()
+                    if (voicePlayer === it) voicePlayer = null
+                }
+                setOnErrorListener { player, _, _ ->
+                    button.text = "▶  Повторить"
+                    player.release()
+                    if (voicePlayer === player) voicePlayer = null
+                    true
+                }
+                prepareAsync()
+            }
+            button.text = "Загружаем аудио…"
+        } catch (e: Exception) {
+            button.text = "Не удалось воспроизвести"
+        }
     }
 
     private fun openChat(chatId: String, otherUid: String) {
