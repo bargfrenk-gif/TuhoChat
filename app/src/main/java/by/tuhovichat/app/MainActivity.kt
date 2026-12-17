@@ -2,7 +2,10 @@
 package by.tuhovichat.app
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -11,6 +14,8 @@ import android.view.ViewGroup
 import android.view.View
 import android.widget.*
 import android.text.InputType
+import android.text.Editable
+import android.text.TextWatcher
 import android.content.Intent
 import android.net.Uri
 import com.bumptech.glide.Glide
@@ -29,10 +34,15 @@ class MainActivity : Activity() {
     private var verificationId: String? = null
     private var chatListener: ListenerRegistration? = null
     private var messagesListener: ListenerRegistration? = null
+    private var chatMetaListener: ListenerRegistration? = null
 
     private var photoTarget: String? = null
     private var pendingChatId: String? = null
     private var profileImageView: ImageView? = null
+
+    private val handler = Handler(Looper.getMainLooper())
+    private var typingRunnable: Runnable? = null
+    private var currentTypingChat: String? = null
 
     private val PICK_IMAGE_REQUEST = 1001
 
@@ -63,9 +73,36 @@ class MainActivity : Activity() {
         else showLogin()
     }
 
+    override fun onResume() {
+        super.onResume()
+        updatePresence(true)
+    }
+
+    override fun onPause() {
+        updatePresence(false)
+        clearTyping()
+        super.onPause()
+    }
+
+    private fun updatePresence(online: Boolean) {
+        val user = auth.currentUser ?: return
+
+        db.collection("publicProfiles")
+            .document(user.uid)
+            .set(
+                mapOf(
+                    "isOnline" to online,
+                    "lastSeen" to FieldValue.serverTimestamp()
+                ),
+                SetOptions.merge()
+            )
+    }
+
     private fun setupScreen(title: String) {
         chatListener?.remove()
         messagesListener?.remove()
+        chatMetaListener?.remove()
+        clearTyping()
 
         val scroll = ScrollView(this)
         scroll.isFillViewport = true
@@ -278,7 +315,8 @@ class MainActivity : Activity() {
         val profile = hashMapOf<String, Any>(
             "uid" to user.uid,
             "phoneNumber" to (user.phoneNumber ?: ""),
-            "lastSeen" to FieldValue.serverTimestamp()
+            "lastSeen" to FieldValue.serverTimestamp(),
+            "isOnline" to true
         )
 
         db.collection("users").document(user.uid)
@@ -295,7 +333,8 @@ class MainActivity : Activity() {
                                     mapOf(
                                         "uid" to user.uid,
                                         "displayName" to "Пользователь",
-                                        "nameSearch" to "пользователь"
+                                        "nameSearch" to "пользователь",
+                                        "isOnline" to true
                                     )
                                 )
                         }
@@ -738,6 +777,131 @@ class MainActivity : Activity() {
             }
     }
 
+    private fun startTyping(chatId: String) {
+        val uid = auth.currentUser?.uid ?: return
+
+        currentTypingChat = chatId
+
+        db.collection("chats")
+            .document(chatId)
+            .update(
+                mapOf(
+                    "typingUid" to uid,
+                    "typingAt" to FieldValue.serverTimestamp()
+                )
+            )
+
+        typingRunnable?.let { handler.removeCallbacks(it) }
+
+        val task = Runnable {
+            if (currentTypingChat == chatId) {
+                db.collection("chats")
+                    .document(chatId)
+                    .update("typingUid", FieldValue.delete())
+            }
+        }
+
+        typingRunnable = task
+        handler.postDelayed(task, 2500)
+    }
+
+    private fun clearTyping() {
+        typingRunnable?.let { handler.removeCallbacks(it) }
+        typingRunnable = null
+
+        val chatId = currentTypingChat
+        val uid = auth.currentUser?.uid
+
+        if (chatId != null && uid != null) {
+            db.collection("chats")
+                .document(chatId)
+                .update("typingUid", FieldValue.delete())
+        }
+
+        currentTypingChat = null
+    }
+
+    private fun addReaction(chatId: String, messageId: String, emoji: String) {
+        val uid = auth.currentUser?.uid ?: return
+
+        db.collection("chats")
+            .document(chatId)
+            .collection("messages")
+            .document(messageId)
+            .collection("reactions")
+            .document(uid)
+            .set(
+                mapOf(
+                    "uid" to uid,
+                    "emoji" to emoji,
+                    "createdAt" to FieldValue.serverTimestamp()
+                )
+            )
+            .addOnFailureListener {
+                Toast.makeText(
+                    this,
+                    "Не удалось поставить реакцию: ${it.message}",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+    }
+
+    private fun showReactions(
+        chatId: String,
+        messageId: String,
+        container: LinearLayout
+    ) {
+        db.collection("chats")
+            .document(chatId)
+            .collection("messages")
+            .document(messageId)
+            .collection("reactions")
+            .get()
+            .addOnSuccessListener { snapshot ->
+                if (isFinishing || container.parent == null) return@addOnSuccessListener
+
+                container.removeAllViews()
+
+                snapshot.documents.forEach { reaction ->
+                    val emoji = reaction.getString("emoji") ?: return@forEach
+                    val item = TextView(this)
+                    item.text = emoji
+                    item.textSize = 16f
+                    item.setPadding(dp(4), dp(2), dp(4), dp(2))
+                    container.addView(item)
+                }
+            }
+    }
+
+    private fun deleteMessage(chatId: String, messageId: String) {
+        AlertDialog.Builder(this)
+            .setTitle("Удалить сообщение?")
+            .setMessage("Сообщение будет удалено из переписки.")
+            .setNegativeButton("Отмена", null)
+            .setPositiveButton("Удалить") { _, _ ->
+                db.collection("chats")
+                    .document(chatId)
+                    .collection("messages")
+                    .document(messageId)
+                    .delete()
+                    .addOnSuccessListener {
+                        Toast.makeText(
+                            this,
+                            "Сообщение удалено",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                    .addOnFailureListener {
+                        Toast.makeText(
+                            this,
+                            "Ошибка удаления: ${it.message}",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+            }
+            .show()
+    }
+
     private fun openChat(chatId: String, otherUid: String) {
         setupScreen("Сообщения")
 
@@ -746,15 +910,54 @@ class MainActivity : Activity() {
         name.textSize = 17f
         name.setTypeface(null, Typeface.BOLD)
         name.setTextColor(navy)
-        name.setPadding(dp(8), dp(10), dp(8), dp(15))
+        name.setPadding(dp(8), dp(10), dp(8), dp(5))
         root.addView(name)
+
+        val presence = TextView(this)
+        presence.text = ""
+        presence.textSize = 13f
+        presence.setTextColor(Color.GRAY)
+        presence.setPadding(dp(8), 0, dp(8), dp(12))
+        root.addView(presence)
 
         db.collection("publicProfiles")
             .document(otherUid)
-            .get()
-            .addOnSuccessListener {
-                name.text =
-                    "Собеседник: ${it.getString("displayName") ?: "Пользователь"}"
+            .addSnapshotListener { profile, _ ->
+                if (profile != null) {
+                    val displayName =
+                        profile.getString("displayName") ?: "Пользователь"
+
+                    val online = profile.getBoolean("isOnline") ?: false
+
+                    name.text = "Собеседник: $displayName"
+
+                    presence.text = if (online) {
+                        "🟢 В сети"
+                    } else {
+                        "⚪ Был недавно"
+                    }
+                }
+            }
+
+        val typingStatus = TextView(this)
+        typingStatus.text = ""
+        typingStatus.textSize = 13f
+        typingStatus.setTextColor(orange)
+        typingStatus.setPadding(dp(8), dp(2), dp(8), dp(8))
+        root.addView(typingStatus)
+
+        chatMetaListener = db.collection("chats")
+            .document(chatId)
+            .addSnapshotListener { snapshot, _ ->
+                val typingUid = snapshot?.getString("typingUid")
+
+                typingStatus.text = if (
+                    typingUid != null && typingUid != auth.currentUser?.uid
+                ) {
+                    "✍️ Печатает..."
+                } else {
+                    ""
+                }
             }
 
         val messages = LinearLayout(this)
@@ -762,6 +965,30 @@ class MainActivity : Activity() {
         root.addView(messages)
 
         val input = addInput("Написать сообщение...")
+
+        input.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(
+                s: CharSequence?,
+                start: Int,
+                count: Int,
+                after: Int
+            ) {}
+
+            override fun onTextChanged(
+                s: CharSequence?,
+                start: Int,
+                before: Int,
+                count: Int
+            ) {
+                if (!s.isNullOrBlank()) {
+                    startTyping(chatId)
+                } else {
+                    clearTyping()
+                }
+            }
+
+            override fun afterTextChanged(s: Editable?) {}
+        })
 
         addButton("📷  Отправить фотографию") {
             selectPhoto("chat", chatId)
@@ -785,6 +1012,7 @@ class MainActivity : Activity() {
                 .add(message)
                 .addOnSuccessListener {
                     input.text.clear()
+                    clearTyping()
                 }
                 .addOnFailureListener {
                     Toast.makeText(
@@ -817,68 +1045,122 @@ class MainActivity : Activity() {
                 messages.removeAllViews()
 
                 snapshot?.documents?.forEach { document ->
+                    val messageId = document.id
                     val sender = document.getString("senderId") ?: ""
                     val messageText = document.getString("text") ?: ""
                     val imageUrl = document.getString("imageUrl")
                     val mine = sender == auth.currentUser?.uid
 
+                    val bubble = LinearLayout(this)
+                    bubble.orientation = LinearLayout.VERTICAL
+                    bubble.setPadding(dp(12), dp(8), dp(12), dp(8))
+                    bubble.background = rounded(
+                        if (mine) navy else Color.WHITE,
+                        18
+                    )
+
+                    val params = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                    ).apply {
+                        gravity = if (mine) Gravity.END else Gravity.START
+                        setMargins(dp(3), dp(5), dp(3), dp(5))
+                        width = ViewGroup.LayoutParams.WRAP_CONTENT
+                    }
+
                     if (messageText.isNotBlank()) {
                         val line = TextView(this)
-
                         line.text = messageText
                         line.textSize = 16f
                         line.setTextColor(
                             if (mine) Color.WHITE else textColor
                         )
-                        line.setPadding(
-                            dp(15), dp(11), dp(15), dp(11)
-                        )
-                        line.background = rounded(
-                            if (mine) navy else Color.WHITE,
-                            18
-                        )
-
-                        val params = LinearLayout.LayoutParams(
-                            ViewGroup.LayoutParams.WRAP_CONTENT,
-                            ViewGroup.LayoutParams.WRAP_CONTENT
-                        ).apply {
-                            gravity = if (mine) Gravity.END else Gravity.START
-                            setMargins(
-                                dp(3), dp(5), dp(3), dp(7)
-                            )
-                        }
-
-                        messages.addView(line, params)
+                        bubble.addView(line)
                     }
 
                     if (!imageUrl.isNullOrBlank()) {
                         val image = ImageView(this)
 
                         image.layoutParams = LinearLayout.LayoutParams(
-                            dp(250),
-                            dp(220)
-                        ).apply {
-                            gravity = if (mine) Gravity.END else Gravity.START
-                            setMargins(dp(4), dp(8), dp(4), dp(12))
-                        }
+                            dp(230),
+                            dp(200)
+                        )
 
                         image.scaleType = ImageView.ScaleType.CENTER_CROP
-                        image.background = rounded(lightBlue, 18)
+                        image.background = rounded(lightBlue, 14)
                         image.clipToOutline = true
 
                         Glide.with(this)
                             .load(imageUrl)
                             .into(image)
 
-                        messages.addView(image)
+                        bubble.addView(image)
                     }
+
+                    val reactionRow = LinearLayout(this)
+                    reactionRow.orientation = LinearLayout.HORIZONTAL
+                    reactionRow.gravity = Gravity.CENTER_VERTICAL
+                    reactionRow.setPadding(0, dp(4), 0, 0)
+
+                    bubble.addView(reactionRow)
+
+                    showReactions(chatId, messageId, reactionRow)
+
+                    bubble.setOnLongClickListener {
+                        if (mine) {
+                            deleteMessage(chatId, messageId)
+                        } else {
+                            Toast.makeText(
+                                this,
+                                "Можно удалять только свои сообщения",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                        true
+                    }
+
+                    messages.addView(bubble, params)
+
+                    val reactions = LinearLayout(this)
+                    reactions.orientation = LinearLayout.HORIZONTAL
+                    reactions.gravity = if (mine) Gravity.END else Gravity.START
+
+                    val emojis = listOf("❤️", "👍", "😂", "😮")
+
+                    emojis.forEach { emoji ->
+                        val reactionButton = TextView(this)
+                        reactionButton.text = emoji
+                        reactionButton.textSize = 19f
+                        reactionButton.setPadding(
+                            dp(7), dp(4), dp(7), dp(4)
+                        )
+                        reactionButton.background = rounded(Color.WHITE, 12)
+
+                        reactionButton.setOnClickListener {
+                            addReaction(chatId, messageId, emoji)
+                        }
+
+                        reactions.addView(
+                            reactionButton,
+                            LinearLayout.LayoutParams(
+                                ViewGroup.LayoutParams.WRAP_CONTENT,
+                                ViewGroup.LayoutParams.WRAP_CONTENT
+                            ).apply {
+                                setMargins(dp(3), dp(1), dp(3), dp(5))
+                            }
+                        )
+                    }
+
+                    messages.addView(reactions)
                 }
             }
     }
 
     override fun onDestroy() {
+        clearTyping()
         chatListener?.remove()
         messagesListener?.remove()
+        chatMetaListener?.remove()
         super.onDestroy()
     }
 }
