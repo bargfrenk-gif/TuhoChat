@@ -601,7 +601,27 @@ body.tuho-dark .saved-message{background:#1c2d40;border-color:#30465e}
  @keyframes tuhoPremiumIn{from{opacity:0;transform:translateY(9px) scale(.99)}to{opacity:1;transform:translateY(0) scale(1)}}
 }
 
-</style>
+
+/* Chat wallpaper picker */
+.chat-tools-bar{display:flex;gap:7px;flex-wrap:wrap;padding:8px 16px;background:#fff;border-bottom:1px solid #e7e8ec}
+.chat-tools-bar button{border:0;border-radius:7px;background:#f0f2f5;color:#626d7a;padding:7px 10px;font-size:12px;font-weight:600}
+.chat-tools-bar button:hover{background:#e5f1ff;color:#0077ff}
+.wallpaper-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-top:14px}
+.wallpaper-choice{position:relative;display:flex;flex-direction:column;gap:7px;align-items:stretch;padding:7px;border:2px solid transparent;border-radius:11px;background:#f5f6f8;color:#2c2d2e;text-align:left;font-size:12px}
+.wallpaper-choice.selected{border-color:#0077ff;background:#eaf4ff}
+.wallpaper-swatch{height:58px;border-radius:7px;background:#fff;border:1px solid #00000010}
+.wallpaper-blue{background:linear-gradient(145deg,#f0f7ff,#bcdcff)}
+.wallpaper-sunset{background:linear-gradient(145deg,#fff2e8,#ffc9b8)}
+.wallpaper-mint{background:linear-gradient(145deg,#effbf5,#bcebd5)}
+.wallpaper-lavender{background:linear-gradient(145deg,#f6f1ff,#d8c8ff)}
+.wallpaper-night{background:linear-gradient(145deg,#202b3d,#172235)}
+.wallpaper-check{position:absolute;right:10px;top:10px;color:#0077ff;font-weight:900}
+#messages.wallpaper-night .bubble{background:#344258;color:#f4f7fb;border-color:#45546a}
+#messages.wallpaper-night .msg-row.mine .bubble{background:#1766b5;color:#fff}
+#messages.wallpaper-night .msg-meta{color:#aebbd0}
+#messages.wallpaper-night .react-btn,#messages.wallpaper-night .reaction{background:#344258;color:#f4f7fb;border-color:#45546a}
+@media(max-width:720px){.chat-tools-bar{padding:7px 10px;gap:5px}.chat-tools-bar button{padding:7px 8px;font-size:11px}.wallpaper-grid{gap:6px}.wallpaper-swatch{height:48px}}
+\n</style>
 </head>
 <body>
 <div id="authView" class="shell"><section class="auth">
@@ -704,7 +724,7 @@ async function viewOtherProfile(){if(activeChatData?.isGroup||activeChatData?.ty
 async function markChatRead(chatId){try{await updateDoc(doc(db,'chats',chatId),{['readBy.'+currentUser.uid]:serverTimestamp()})}catch(e){console.warn('Не удалось отметить чат прочитанным',e)}}
 async function updateChatPreview(chatId,preview){try{await updateDoc(doc(db,'chats',chatId),{lastMessage:preview,lastMessageAt:serverTimestamp(),lastSenderId:currentUser.uid})}catch(e){console.warn('Не удалось обновить превью чата',e)}}
 function openChat(id,other,p,chatInfo=null){stopListeners();if(activeChat!==id)clearReply();messageSearchTerm='';activeChat=id;try{$('messageInput').value=localStorage.getItem('tuhochat-draft-'+id)||''}catch{$('messageInput').value=''}activeOther=other;activeChatData=chatInfo||{type:'direct',participants:[currentUser.uid,other]};ensureChatTools();if($('chatSearchInput'))$('chatSearchInput').value='';if($('chatSearchPanel'))$('chatSearchPanel').classList.remove('show');$('appView').classList.add('mobile-chat');$('emptyState').classList.add('hidden');$('chatView').classList.remove('hidden');const group=activeChatData?.isGroup||activeChatData?.type==='group';$('chatName').textContent=group?(activeChatData.groupName||activeChatData.name||'Новая беседа'):(p.displayName||p.username||'Пользователь');if(group){$('chatAvatar').removeAttribute('src');$('chatAvatar').classList.add('group-avatar');$('chatAvatar').textContent='👥';$('chatPresence').textContent=(activeChatData.memberCount||activeChatData.participants?.length||2)+' участников';}else{$('chatAvatar').classList.remove('group-avatar');$('chatAvatar').textContent='';avatar($('chatAvatar'),p);$('chatPresence').textContent=p.isOnline?'🟢 В сети':'⚪ Был недавно';}$('chatAvatar').onclick=viewOtherProfile;$('chatName').onclick=viewOtherProfile;$('chatProfileBtn').onclick=viewOtherProfile;$('messages').innerHTML='';markChatRead(id);renderChatList();
-if(!group)unsubs.push(onSnapshot(doc(db,'publicProfiles',other),s=>{const v=s.data()||{};$('chatName').textContent=v.displayName||v.username||'Пользователь';$('chatPresence').textContent=v.isOnline?'🟢 В сети':'⚪ Был недавно';avatar($('chatAvatar'),v)}));
+applyChatWallpaper(id);\nif(!group)unsubs.push(onSnapshot(doc(db,'publicProfiles',other),s=>{const v=s.data()||{};$('chatName').textContent=v.displayName||v.username||'Пользователь';$('chatPresence').textContent=v.isOnline?'🟢 В сети':'⚪ Был недавно';avatar($('chatAvatar'),v)}));
 unsubs.push(onSnapshot(doc(db,'chats',id),s=>{const data=s.data()||{},uid=data.typingUid;if(data.type==='group'||(data.participants||[]).length>2){activeChatData={...activeChatData,...data,isGroup:true};$('chatName').textContent=data.name||'Новая беседа';$('chatPresence').textContent=(data.participants||[]).length+' участников';}else if(activeChatData)activeChatData={...activeChatData,...data};$('typing').textContent=uid&&uid!==currentUser.uid?'✍️ Печатает...':''}));
 let firstMessageSnapshot=true;unsubs.push(onSnapshot(query(collection(db,'chats',id,'messages'),orderBy('createdAt','asc')),snap=>{if(!firstMessageSnapshot) snap.docChanges().filter(c=>c.type==='added').forEach(c=>notifyIncomingMessage(c.doc.data(),id));firstMessageSnapshot=false;renderMessages(id,snap.docs);markChatRead(id)}));
 $('messageInput').focus()}
@@ -713,7 +733,7 @@ function renderMessages(chatId,docs){
  messageReactionUnsubs.forEach(f=>f());messageReactionUnsubs=[];area.innerHTML='';
  docs.forEach(d=>{
   const m=d.data(),mine=m.senderId===currentUser.uid,row=document.createElement('div');
-  row.className='msg-row'+(mine?' mine':'');
+  row.className='msg-row'+(mine?' mine':'');row.dataset.messageId=d.id;
   let content='';
   if(activeChatData?.isGroup&& !mine){const sender=activeChatData.profiles?.[m.senderId]||{};content+='<div class="group-sender">'+safe(sender.displayName||sender.username||'Участник')+'</div>'}
   if(m.forwardedFrom)content+='<div class="forwarded-label">↗ Переслано · '+safe(m.forwardedFrom.name||'')+'</div>';
@@ -754,7 +774,7 @@ function ensureChatTools(){
  head.insertAdjacentHTML('afterend','<div class="chat-tools-bar"><button id="toggleChatSearch" type="button">⌕ Поиск в переписке</button><button id="jumpLatest" type="button">↓ К последним</button><button id="openSavedMessages" type="button">★ Избранное</button></div><div id="chatSearchPanel" class="chat-search"><input id="chatSearchInput" class="field" placeholder="Найти сообщение…"><span id="chatSearchCount" class="chat-search-count"></span><button id="closeChatSearch" type="button">Закрыть</button></div>');
  const scroll=document.createElement('button');scroll.className='scroll-latest';scroll.id='scrollLatest';scroll.type='button';scroll.textContent='↓';scroll.title='К последним сообщениям';view.append(scroll);
  $('toggleChatSearch').onclick=()=>{$('chatSearchPanel').classList.toggle('show');if($('chatSearchPanel').classList.contains('show'))$('chatSearchInput').focus()};
- $('openSavedMessages').onclick=openSavedMessages;
+ $('openSavedMessages').onclick=openSavedMessages;\n $('chatWallpaperBtn').onclick=openChatWallpaper;
  $('closeChatSearch').onclick=()=>{$('chatSearchPanel').classList.remove('show');$('chatSearchInput').value='';messageSearchTerm='';filterVisibleMessages()};
  $('chatSearchInput').oninput=e=>{messageSearchTerm=e.target.value.trim().toLocaleLowerCase('ru');filterVisibleMessages()};
  $('jumpLatest').onclick=()=>{$('messages').scrollTo({top:$('messages').scrollHeight,behavior:'smooth'})};
@@ -862,6 +882,6 @@ function readSavedMessages(){try{return JSON.parse(localStorage.getItem(savedMes
 function writeSavedMessages(items){try{localStorage.setItem(savedMessagesKey(),JSON.stringify(items));return true}catch(e){toast('Не удалось сохранить: память браузера заполнена',true);return false}}
 function isMessageSaved(chatId,messageId){return readSavedMessages().some(x=>x.chatId===chatId&&x.messageId===messageId)}
 function toggleSavedMessage(item){const list=readSavedMessages(),i=list.findIndex(x=>x.chatId===item.chatId&&x.messageId===item.messageId);if(i>=0){list.splice(i,1);writeSavedMessages(list);return false}list.unshift(item);if(!writeSavedMessages(list))return false;return true}
-function openSavedMessages(){const items=readSavedMessages();const body=items.length?items.map((x,i)=>'<div class="saved-message"><small>'+safe(x.chatName||'Переписка')+' · '+new Date(x.savedAt||Date.now()).toLocaleString('ru-RU')+'</small><p>'+safe(x.text||(x.imageUrl?'📷 Фотография':x.voiceUrl?'🎙 Голосовое сообщение':'Сообщение'))+'</p><div class="saved-actions"><button class="btn" type="button" data-open-saved="'+i+'">Открыть переписку</button><button class="btn secondary" type="button" data-remove-saved="'+i+'">Убрать</button></div></div>').join(''):'<div class="empty">Здесь будут сообщения, которые ты сохранишь звёздочкой ★</div>';showModal('★ Избранные сообщения',body);document.querySelectorAll('[data-open-saved]').forEach(b=>b.onclick=()=>{const item=readSavedMessages()[Number(b.dataset.openSaved)],chat=(window.chatRows||[]).find(x=>x.id===item?.chatId);if(!chat){toast('Эта переписка пока недоступна',true);return} $('modalRoot').innerHTML='';openChat(chat.id,chat.other,chat.p,chat);setTimeout(()=>{const row=[...$('messages').querySelectorAll('.msg-row')].find(el=>el.querySelector('.save-message-action')?.textContent.includes('В избранном'));if(row)row.scrollIntoView({behavior:'smooth',block:'center'})},500)});document.querySelectorAll('[data-remove-saved]').forEach(b=>b.onclick=()=>{const list=readSavedMessages();list.splice(Number(b.dataset.removeSaved),1);writeSavedMessages(list);openSavedMessages()})}
+function openSavedMessages(){const items=readSavedMessages();const body=items.length?items.map((x,i)=>'<div class="saved-message"><small>'+safe(x.chatName||'Переписка')+' · '+new Date(x.savedAt||Date.now()).toLocaleString('ru-RU')+'</small><p>'+safe(x.text||(x.imageUrl?'📷 Фотография':x.voiceUrl?'🎙 Голосовое сообщение':'Сообщение'))+'</p><div class="saved-actions"><button class="btn" type="button" data-open-saved="'+i+'">Открыть переписку</button><button class="btn secondary" type="button" data-remove-saved="'+i+'">Убрать</button></div></div>').join(''):'<div class="empty">Здесь будут сообщения, которые ты сохранишь звёздочкой ★</div>';showModal('★ Избранные сообщения',body);document.querySelectorAll('[data-open-saved]').forEach(b=>b.onclick=()=>{const item=readSavedMessages()[Number(b.dataset.openSaved)],chat=(window.chatRows||[]).find(x=>x.id===item?.chatId);if(!chat){toast('Эта переписка пока недоступна',true);return} $('modalRoot').innerHTML='';openChat(chat.id,chat.other,chat.p,chat);setTimeout(()=>{const row=[...$('messages').querySelectorAll('.msg-row')].find(el=>el.dataset.messageId===item.messageId);if(row)row.scrollIntoView({behavior:'smooth',block:'center'})},500)});document.querySelectorAll('[data-remove-saved]').forEach(b=>b.onclick=()=>{const list=readSavedMessages();list.splice(Number(b.dataset.removeSaved),1);writeSavedMessages(list);openSavedMessages()})}
 </script>
 </body></html>
