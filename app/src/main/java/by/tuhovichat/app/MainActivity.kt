@@ -6,6 +6,8 @@ import android.os.Bundle
 import android.graphics.Color
 import android.view.Gravity
 import android.widget.*
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import com.google.firebase.FirebaseException
 import com.google.firebase.FirebaseApp
@@ -23,22 +25,19 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var sendButton: Button
 
+    private val handler = Handler(Looper.getMainLooper())
     private var verificationId: String? = null
+    private var requestInProgress = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
-            Log.e("TUHOCHAT_CRASH", "CRASH in ${thread.name}", error)
-        }
 
         try {
             FirebaseApp.initializeApp(this)
             auth = FirebaseAuth.getInstance()
             showLoginScreen()
         } catch (e: Exception) {
-            Log.e("TUHOCHAT_CRASH", "Firebase startup error", e)
-            showFatalError("Ошибка запуска: ${e.message}")
+            showFatalError("Ошибка Firebase: ${e.message}")
         }
     }
 
@@ -106,49 +105,85 @@ class MainActivity : Activity() {
             return
         }
 
+        if (requestInProgress) return
+
+        requestInProgress = true
         sendButton.isEnabled = false
-        status.text = "Проверяем подключение..."
+        status.text = "1/3: Подготовка Firebase..."
+
+        handler.postDelayed({
+            if (requestInProgress) {
+                requestInProgress = false
+                sendButton.isEnabled = true
+                status.text =
+                    "Тайм-аут: Firebase не ответил за 30 секунд. Проверьте сеть и Google Play Services."
+            }
+        }, 30000)
 
         try {
-            val options = PhoneAuthOptions.newBuilder(auth)
-                .setPhoneNumber(phone)
-                .setTimeout(60L, TimeUnit.SECONDS)
-                .setActivity(this)
-                .setCallbacks(object :
-                    PhoneAuthProvider.OnVerificationStateChangedCallbacks() {
+            status.text = "2/3: Отправляем запрос Firebase..."
+
+            val callbacks =
+                object : PhoneAuthProvider.OnVerificationStateChangedCallbacks() {
 
                     override fun onVerificationCompleted(
                         credential: PhoneAuthCredential
                     ) {
+                        requestInProgress = false
+                        handler.removeCallbacksAndMessages(null)
                         signIn(credential)
                     }
 
                     override fun onVerificationFailed(e: FirebaseException) {
+                        requestInProgress = false
+                        handler.removeCallbacksAndMessages(null)
+
                         runOnUiThread {
                             sendButton.isEnabled = true
-                            status.text = "Firebase: ${e.message}"
+                            status.text =
+                                "ОШИБКА Firebase: ${e.javaClass.simpleName}\n${e.localizedMessage}"
                         }
+
+                        Log.e("TUHOCHAT_AUTH", "Phone verification failed", e)
                     }
 
                     override fun onCodeSent(
                         id: String,
                         token: PhoneAuthProvider.ForceResendingToken
                     ) {
+                        requestInProgress = false
+                        handler.removeCallbacksAndMessages(null)
+
                         runOnUiThread {
                             verificationId = id
                             sendButton.isEnabled = true
-                            status.text = "Код отправлен!"
+                            status.text = "3/3: Код отправлен! Проверьте SMS."
                         }
                     }
-                })
+
+                    override fun onCodeAutoRetrievalTimeOut(id: String) {
+                        requestInProgress = false
+                        sendButton.isEnabled = true
+                        status.text =
+                            "Время автоматической проверки истекло. Если SMS пришло, введите код."
+                    }
+                }
+
+            val options = PhoneAuthOptions.newBuilder(auth)
+                .setPhoneNumber(phone)
+                .setTimeout(60L, TimeUnit.SECONDS)
+                .setActivity(this)
+                .setCallbacks(callbacks)
                 .build()
 
             PhoneAuthProvider.verifyPhoneNumber(options)
 
         } catch (e: Exception) {
-            Log.e("TUHOCHAT_CRASH", "Phone auth error", e)
+            requestInProgress = false
+            handler.removeCallbacksAndMessages(null)
             sendButton.isEnabled = true
-            status.text = "Ошибка: ${e.javaClass.simpleName}: ${e.message}"
+            status.text = "ИСКЛЮЧЕНИЕ: ${e.javaClass.simpleName}\n${e.message}"
+            Log.e("TUHOCHAT_AUTH", "Request exception", e)
         }
     }
 
@@ -170,7 +205,8 @@ class MainActivity : Activity() {
                 if (task.isSuccessful) {
                     status.text = "Добро пожаловать в ТУХОЧАТ!"
                 } else {
-                    status.text = "Ошибка входа: ${task.exception?.message}"
+                    status.text =
+                        "Ошибка входа: ${task.exception?.localizedMessage}"
                 }
             }
     }
