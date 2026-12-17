@@ -918,45 +918,32 @@ document.addEventListener('keydown',e=>{if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&
 $('recordBtn').onclick=async()=>{if(recorder?.state==='recording'){recorder.stop();$('recordBtn').textContent='🎙 Голосовое';$('recordStatus').textContent='Отправляем…';return}if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){alert('Запись голосовых не поддерживается этим браузером.');return}try{const recordingChatId=activeChat;if(!recordingChatId)return;const stream=await navigator.mediaDevices.getUserMedia({audio:true});recordChunks=[];recorder=new MediaRecorder(stream);recordStarted=Date.now();recorder.ondataavailable=e=>{if(e.data.size)recordChunks.push(e.data)};recorder.onstop=async()=>{stream.getTracks().forEach(t=>t.stop());try{const blob=new Blob(recordChunks,{type:recorder.mimeType||'audio/webm'});const url=await upload(blob,'voice');await addDoc(collection(db,'chats',recordingChatId,'messages'),{senderId:currentUser.uid,text:'',type:'voice',voiceUrl:url,voiceDurationMs:Date.now()-recordStarted,createdAt:serverTimestamp()});updateChatPreview(recordingChatId,'🎙 Голосовое');$('recordStatus').textContent='Голосовое отправлено ✓'}catch(e){alert('Ошибка отправки: '+e.message)}};recorder.start();$('recordBtn').textContent='⏹ Остановить';$('recordStatus').textContent='Идёт запись…'}catch(e){alert('Нет доступа к микрофону: '+e.message)}};
 $('profileBtn').onclick=async()=>{try{const p=(await getDoc(doc(db,'publicProfiles',currentUser.uid))).data()||{};showModal('Редактировать профиль','<div style="display:grid;gap:10px"><div style="text-align:center"><div style="font-size:34px">👤</div><p class="muted" style="margin:4px 0 10px">Настрой, как тебя видят другие пользователи</p></div><label class="muted" for="displayName">Имя в TuhoChat</label><input id="displayName" class="field" maxlength="30" value="'+safe(p.displayName||p.username||'Пользователь')+'" placeholder="Твоё имя"><label class="muted" for="profileBio">О себе</label><textarea id="profileBio" class="field" maxlength="160" rows="3" placeholder="Расскажи немного о себе...">'+safe(p.bio||'')+'</textarea><div class="muted" style="font-size:12px;text-align:right">До 160 символов</div><label class="muted" for="profileFile">Фото профиля</label><input id="profileFile" class="field" type="file" accept="image/*"><div class="muted" style="font-size:12px">Можно загрузить новое фото с устройства.</div><div class="modal-actions"><button id="cancelProfile" class="btn secondary" type="button">Отмена</button><button id="saveProfile" class="btn" type="button">Сохранить изменения</button></div><div id="profileStatus" class="status"></div></div>');$('cancelProfile').onclick=()=>$('modalRoot').innerHTML='';$('saveProfile').onclick=async()=>{const save=$('saveProfile');try{const name=$('displayName').value.trim(),bio=$('profileBio').value.trim();if(name.length<2||name.length>30)throw Error('Имя должно содержать от 2 до 30 символов');if(bio.length>160)throw Error('Описание слишком длинное');save.disabled=true;save.textContent='Сохраняю…';let photoUrl=p.photoUrl;const file=$('profileFile').files[0];if(file){if(!file.type.startsWith('image/'))throw Error('Выбери изображение');if(file.size>8*1024*1024)throw Error('Фото должно быть меньше 8 МБ');photoUrl=await upload(file,'image')}await setDoc(doc(db,'publicProfiles',currentUser.uid),{displayName:name,nameSearch:name.toLowerCase(),bio,...(photoUrl?{photoUrl}:{})},{merge:true});$('modalRoot').innerHTML='';await loadMe();toast('Профиль обновлён ✓')}catch(e){$('profileStatus').textContent=e.message;save.disabled=false;save.textContent='Сохранить изменения'}}}catch(e){toast('Не удалось открыть редактор: '+e.message,true)}};
 $('logout').onclick=async()=>{await setPresence(false);await signOut(auth)};function closeActiveChat(){
- try{stopListeners()}catch(e){console.warn('Chat listener cleanup failed:',e)}
- activeChat=null;activeOther=null;activeChatData=null;
- try{$('appView').classList.remove('mobile-chat')}catch{}
- try{$('chatView').classList.add('hidden')}catch{}
- try{$('emptyState').classList.remove('hidden')}catch{}
- try{$('messages').innerHTML='';if($('messageStatus'))$('messageStatus').textContent=''}catch{}
- try{renderChatList()}catch(e){console.warn('Chat list refresh failed:',e)}
-}
-// Run at window capture phase, before document-level overlays or delegated handlers can swallow the tap.
-window.addEventListener('click',function(e){
- const back=e.target&&e.target.closest?e.target.closest('#backBtn'):null;
- if(!back)return;
- e.preventDefault();
- e.stopPropagation();
- if(typeof closeActiveChat==='function')closeActiveChat();
-},true);
-$('backBtn').onclick=closeActiveChat;
-// Mobile touch navigation: perform the view switch on pointer release, independently of click delegation.
-$('backBtn').addEventListener('pointerup',function(e){
- if(e.button!==0)return;
- e.preventDefault();
- e.stopPropagation();
- try{closeActiveChat()}catch(err){console.error('Chat close failed:',err)}
+ // Сначала переключаем экран, затем очищаем состояние переписки.
  const app=document.getElementById('appView');
  const view=document.getElementById('chatView');
  const empty=document.getElementById('emptyState');
- if(app)app.classList.remove('mobile-chat');
- if(view)view.classList.add('hidden');
- if(empty)empty.classList.remove('hidden');
-}, {capture:true});
-// Capture navigation before any chat-layer handlers; this also works on mobile touch browsers.
-document.addEventListener('click',e=>{
- const back=e.target&&e.target.closest?e.target.closest('#backBtn'):null;
- if(!back)return;
- e.preventDefault();
- e.stopImmediatePropagation();
- closeActiveChat();
-},true);
-$('backBtn').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();closeActiveChat()}});
+ try{if(app)app.classList.remove('mobile-chat')}catch(e){}
+ try{if(view)view.classList.add('hidden')}catch(e){}
+ try{if(empty)empty.classList.remove('hidden')}catch(e){}
+ try{stopListeners()}catch(e){console.warn('Chat listener cleanup failed:',e)}
+ activeChat=null;activeOther=null;activeChatData=null;
+ try{const messages=document.getElementById('messages');if(messages)messages.innerHTML='';const status=document.getElementById('messageStatus');if(status)status.textContent=''}catch(e){}
+ // Убираем мобильный hash, чтобы следующий вход в чат создавал чистую запись истории.
+ try{if(location.hash==='#chat')history.replaceState(history.state,'',location.pathname+location.search)}catch(e){}
+ try{renderChatList()}catch(e){console.warn('Chat list refresh failed:',e)}
+}
+window.tuhoCloseActiveChat=closeActiveChat;
+const backButton=document.getElementById('backBtn');
+if(backButton){
+ const returnToList=e=>{
+  if(e){e.preventDefault();e.stopImmediatePropagation()}
+  closeActiveChat();
+ };
+ backButton.onclick=returnToList;
+ backButton.addEventListener('pointerup',returnToList,{capture:true});
+ backButton.addEventListener('touchend',returnToList,{capture:true,passive:false});
+ backButton.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){returnToList(e)}});
+}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&activeChat)closeActiveChat()});
 
 
