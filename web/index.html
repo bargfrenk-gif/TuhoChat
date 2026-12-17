@@ -694,6 +694,8 @@ const firebaseConfig={apiKey:"AIzaSyDdgsVu6AA3W5sRiE4U4pX-VCjvd8pENog",authDomai
 const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
 const $=id=>document.getElementById(id);
 let currentUser=null,currentProfile={},activeChat=null,activeOther=null,activeChatData=null,replyDraft=null,unsubs=[],messageReactionUnsubs=[],chatsUnsub=null,searchUnsub=null,typingTimer=null,recorder=null,recordChunks=[],recordStarted=0;
+const publicProfileCache=new Map();
+function cachedPublicProfile(uid){if(!uid)return Promise.resolve(null);if(!publicProfileCache.has(uid)){const task=getDoc(doc(db,'publicProfiles',uid)).then(s=>s.exists()?s.data():{}).catch(e=>{publicProfileCache.delete(uid);throw e});publicProfileCache.set(uid,task)}return publicProfileCache.get(uid)}
 const cloud={name:"xdctb7bz",preset:"tuhochat"};
 function usernameEmail(n){return n.toLowerCase()+"@tuhochat.app"}
 function validName(n){return /^[a-zA-Z0-9_.-]{3,20}$/.test(n)}
@@ -711,7 +713,44 @@ async function setPresence(online){if(currentUser)try{await setDoc(doc(db,'publi
 window.addEventListener('pagehide',()=>{if(currentUser)setPresence(false)});
 function timeLabel(value){const date=value?.toDate?value.toDate():value instanceof Date?value:null;if(!date)return'';const now=new Date(),same=date.toDateString()===now.toDateString();return same?date.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):date.toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit'})}
 function unreadFor(chat){const last=chat.lastMessageAt?.toDate?chat.lastMessageAt.toDate():null;const read=chat.readBy?.[currentUser.uid]?.toDate?chat.readBy[currentUser.uid].toDate():null;return !!(last&&chat.lastSenderId&&chat.lastSenderId!==currentUser.uid&&(!read||last>read))}
-function listenChats(){chatsUnsub?.();let firstChatListSnapshot=true;window.__tuhoLastNotified=window.__tuhoLastNotified||{};chatsUnsub=onSnapshot(query(collection(db,'chats'),where('participants','array-contains',currentUser.uid)),async snap=>{try{const rows=await Promise.all(snap.docs.map(async d=>{const data=d.data(),members=data.participants||[],isGroup=data.type==='group'||members.length>2,other=members.find(x=>x!==currentUser.uid);if(!other)return null;const [profiles,lastSnap]=await Promise.all([Promise.all((isGroup?members.filter(x=>x!==currentUser.uid):[other]).map(uid=>getDoc(doc(db,'publicProfiles',uid)))),getDocs(query(collection(db,'chats',d.id,'messages'),orderBy('createdAt','desc'),limit(1)))]);const last=lastSnap.docs[0]?.data()||{},profileMap={};profiles.forEach((p,i)=>profileMap[(isGroup?members.filter(x=>x!==currentUser.uid):[other])[i]]=p.data()||{});const preview=data.lastMessage||(last.text|| (last.imageUrl?'📷 Фото':last.voiceUrl?'🎙 Голосовое':''));const stamp=data.lastMessageAt||last.createdAt;return{id:d.id,other,p:profileMap[other]||{},profiles:profileMap,isGroup,groupName:data.name||'Новая беседа',memberCount:members.length,lastMessage:preview,lastSenderId:data.lastSenderId||last.senderId,lastMessageAt:stamp,unread:unreadFor({...data,lastMessageAt:stamp,lastSenderId:data.lastSenderId||last.senderId}),pinned:(data.pinnedBy||[]).includes(currentUser.uid)}}));window.chatRows=rows.filter(Boolean);if(!firstChatListSnapshot){for(const row of window.chatRows){const stamp=row.lastMessageAt?.toMillis?.()||0,previous=window.__tuhoLastNotified[row.id]||0;if(stamp>previous&&row.lastSenderId&&row.lastSenderId!==currentUser.uid){notifyIncomingMessage({senderId:row.lastSenderId,text:row.lastMessage||'Новое сообщение'},row.id)}window.__tuhoLastNotified[row.id]=Math.max(previous,stamp)}}else{window.chatRows.forEach(row=>window.__tuhoLastNotified[row.id]=row.lastMessageAt?.toMillis?.()||0);firstChatListSnapshot=false}renderChatList()}catch(e){console.error('Не удалось обновить список чатов',e)}})}
+function listenChats(){
+ chatsUnsub?.();
+ let firstChatListSnapshot=true;
+ window.__tuhoLastNotified=window.__tuhoLastNotified||{};
+ chatsUnsub=onSnapshot(query(collection(db,'chats'),where('participants','array-contains',currentUser.uid)),async snap=>{
+  try{
+   const rows=await Promise.all(snap.docs.map(async d=>{
+    const data=d.data(),members=data.participants||[],isGroup=data.type==='group'||members.length>2,other=members.find(x=>x!==currentUser.uid);
+    if(!other)return null;
+    const lastSender=data.lastSenderId||null;
+    const profileIds=isGroup?[lastSender].filter(Boolean):[other];
+    const profileResults=await Promise.all(profileIds.map(uid=>cachedPublicProfile(uid).catch(()=>({}))));
+    const profileMap={};profileIds.forEach((uid,i)=>profileMap[uid]=profileResults[i]||{});
+    let last={};
+    if(!data.lastMessageAt||!data.lastMessage){
+     const lastSnap=await getDocs(query(collection(db,'chats',d.id,'messages'),orderBy('createdAt','desc'),limit(1)));
+     last=lastSnap.docs[0]?.data()||{};
+    }
+    const preview=data.lastMessage||(last.text||(last.imageUrl?'📷 Фото':last.voiceUrl?'🎙 Голосовое':''));
+    const stamp=data.lastMessageAt||last.createdAt;
+    const senderId=lastSender||last.senderId;
+    return{id:d.id,other,p:profileMap[other]||{},profiles:profileMap,isGroup,groupName:data.name||'Новая беседа',memberCount:members.length,lastMessage:preview,lastSenderId:senderId,lastMessageAt:stamp,unread:unreadFor({...data,lastMessageAt:stamp,lastSenderId:senderId}),pinned:(data.pinnedBy||[]).includes(currentUser.uid)};
+   }));
+   window.chatRows=rows.filter(Boolean);
+   if(!firstChatListSnapshot){
+    for(const row of window.chatRows){
+     const stamp=row.lastMessageAt?.toMillis?.()||0,previous=window.__tuhoLastNotified[row.id]||0;
+     if(stamp>previous&&row.lastSenderId&&row.lastSenderId!==currentUser.uid)notifyIncomingMessage({senderId:row.lastSenderId,text:row.lastMessage||'Новое сообщение'},row.id);
+     window.__tuhoLastNotified[row.id]=Math.max(previous,stamp);
+    }
+   }else{
+    window.chatRows.forEach(row=>window.__tuhoLastNotified[row.id]=row.lastMessageAt?.toMillis?.()||0);
+    firstChatListSnapshot=false;
+   }
+   renderChatList();
+  }catch(e){console.error('Не удалось обновить список чатов',e)}
+ });
+}
 function renderChatList(){const filter=$('searchPeople').value.toLowerCase();const rows=(window.chatRows||[]).filter(x=>(x.isGroup?x.groupName:(x.p.displayName||x.p.username||'')).toLowerCase().includes(filter)||String(x.lastMessage||'').toLowerCase().includes(filter)).sort((a,b)=>(Number(b.pinned)-Number(a.pinned))||((b.lastMessageAt?.toMillis?.()||0)-(a.lastMessageAt?.toMillis?.()||0)));$('peopleList').innerHTML=rows.length?'':'<div class="empty"><div style="font-size:28px;margin-bottom:8px">💬</div>Здесь появятся ваши переписки.<br>Найди человека, чтобы начать общение.</div>';rows.forEach(x=>{const el=document.createElement('div');el.className='person'+(activeChat===x.id?' active':'');const name=x.isGroup?x.groupName:(x.p.displayName||x.p.username||'Пользователь');const pic=x.isGroup?'<div class="avatar group-avatar">👥</div>':(x.p.photoUrl?'<img class="avatar" src="'+safe(x.p.photoUrl)+'" alt="">':'<div class="avatar">'+safe(name.slice(0,1).toUpperCase())+'</div>');const preview=x.lastMessage?(x.lastSenderId===currentUser.uid?'Вы: ': (x.isGroup?(x.profiles?.[x.lastSenderId]?.displayName||x.profiles?.[x.lastSenderId]?.username||'Участник')+': ':''))+x.lastMessage:(x.isGroup?x.memberCount+' участника':(x.p.isOnline?'В сети':'@'+(x.p.username||'пользователь')));el.innerHTML=pic+'<div class="details"><div class="person-title"><b>'+safe(name)+'</b><time>'+safe(timeLabel(x.lastMessageAt))+'</time></div><div class="person-sub"><small>'+safe(preview)+'</small>'+(x.unread?'<span class="unread-badge">1</span>':'')+'</div></div><button class="pin-chat'+(x.pinned?' pinned':'')+'" type="button" title="'+(x.pinned?'Открепить':'Закрепить')+'">'+(x.pinned?'📌':'⌖')+'</button>';el.onclick=()=>openChat(x.id,x.other,x.p,x);el.querySelector('.pin-chat').onclick=async e=>{e.stopPropagation();const pin=e.currentTarget;pin.disabled=true;try{const ref=doc(db,'chats',x.id),s=await getDoc(ref),pins=s.data()?.pinnedBy||[],next=x.pinned?pins.filter(v=>v!==currentUser.uid):[...pins,currentUser.uid];await updateDoc(ref,{pinnedBy:next});x.pinned=!x.pinned;pin.classList.toggle('pinned',x.pinned);pin.textContent=x.pinned?'📌':'⌖';pin.title=x.pinned?'Открепить':'Закрепить';renderChatList();toast(x.pinned?'Чат закреплён':'Чат откреплён')}catch(err){toast('Не удалось закрепить чат: '+err.message,true)}finally{pin.disabled=false}};$('peopleList').append(el)})}
 $('searchPeople').oninput=renderChatList;
 async function findUsers(){showModal('Найти пользователя','<input id="findQuery" class="field" placeholder="Имя пользователя"><button id="doFind" class="btn full">Искать</button><div id="findResults"></div>');$('doFind').onclick=async()=>{const q=$('findQuery').value.trim().toLowerCase();if(q.length<2){$('findResults').textContent='Введи хотя бы 2 буквы';return}const s=await getDocs(query(collection(db,'publicProfiles'),where('nameSearch','>=',q),where('nameSearch','<=',q+'\uf8ff'),limit(20)));const target=$('findResults');target.innerHTML='';const found=s.docs.filter(d=>d.id!==currentUser.uid);if(!found.length){target.textContent='Пользователи не найдены';return}found.forEach(d=>{const p=d.data(),b=document.createElement('button');b.className='btn secondary full';b.textContent='💬 '+(p.displayName||p.username||'Пользователь');b.onclick=()=>{ $('modalRoot').innerHTML='';createChat(d.id)};target.append(b)})}}
@@ -830,7 +869,7 @@ function renderMessages(chatId,docs){
    const del=row.querySelector('.delete-action');if(del)del.onclick=async()=>{if(!confirm('Удалить это сообщение?'))return;try{await deleteDoc(doc(db,'chats',chatId,'messages',d.id))}catch(e){toast('Не удалось удалить: '+e.message,true)}};
    row.querySelector('.bubble').oncontextmenu=e=>{e.preventDefault();if(mine&&confirm('Удалить своё сообщение?'))deleteDoc(doc(db,'chats',chatId,'messages',d.id)).catch(err=>toast(err.message,true))};
    row.querySelectorAll('.bubble').forEach(b=>{});
-   messageReactionUnsubs.push(onSnapshot(collection(db,'chats',chatId,'messages',d.id,'reactions'),rs=>{const target=row.querySelector('[data-reactions]');if(target)target.innerHTML=rs.docs.map(x=>'<span class="reaction">'+safe(x.data().emoji)+'</span>').join('')},err=>console.warn('Reaction listener:',err)));
+   if(docs.indexOf(d)>=Math.max(0,docs.length-30))messageReactionUnsubs.push(onSnapshot(collection(db,'chats',chatId,'messages',d.id,'reactions'),rs=>{const target=row.querySelector('[data-reactions]');if(target)target.innerHTML=rs.docs.map(x=>'<span class="reaction">'+safe(x.data().emoji)+'</span>').join('')},err=>console.warn('Reaction listener:',err)));
   }catch(e){console.error('Message extras failed; message remains visible:',e);const note=document.createElement('small');note.textContent='Некоторые действия сообщения недоступны';note.style.color='#c33';row.append(note)}
  });
  if(near)area.scrollTop=area.scrollHeight;
