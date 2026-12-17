@@ -427,7 +427,41 @@ body{background:linear-gradient(135deg,#edf4fc 0%,#f5f7fb 48%,#eaf1fa 100%);colo
  .btn:active{transform:translateY(1px) scale(.98)}
 }
 
-</style>
+
+/* TuhoChat night theme + finishing touches */
+.theme-toggle{width:34px;height:34px;flex:none;padding:0!important;font-size:16px!important;border-radius:10px!important}
+.topbrand-copy{gap:3px}
+.topbrand-slogan{font-size:10px;font-weight:850;letter-spacing:1.05px;text-transform:uppercase;color:#6b7d91;white-space:nowrap}
+.person,.chat-head,.composer,.topbar,.me,.side-actions .btn,.theme-toggle{transition:background-color .2s,color .2s,border-color .2s,box-shadow .2s}
+.msg-row{animation:tuhoMessageIn .2s ease both}
+@keyframes tuhoMessageIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+#messageInput{transition:box-shadow .18s,background .18s}
+#messageInput:focus{box-shadow:0 0 0 3px #0077ff18}
+body.tuho-dark{--bg:#111821;--ink:#e8edf4;--muted:#9aa8b8;--line:#293443;background:#111821;color:#e8edf4}
+body.tuho-dark .app,body.tuho-dark .sidebar,body.tuho-dark .main,body.tuho-dark .topbar,body.tuho-dark .me,body.tuho-dark .chat-head,body.tuho-dark .composer{background:#17212d;color:#e8edf4;border-color:#2a3746}
+body.tuho-dark .app{box-shadow:0 12px 50px #0006}
+body.tuho-dark .topbar{border-bottom-color:#2a3746}
+body.tuho-dark .topbar-search,body.tuho-dark .field,body.tuho-dark .btn.secondary,body.tuho-dark .emoji-btn{background:#243242;color:#dce5ef;border-color:#334456}
+body.tuho-dark .topbar-search:hover,body.tuho-dark .btn.secondary:hover{background:#2c3d50}
+body.tuho-dark .topbrand-slogan{color:#a8bad0}
+body.tuho-dark .person:hover,body.tuho-dark .person.active{background:#24384e}
+body.tuho-dark .person b,body.tuho-dark .chat-head b,body.tuho-dark .me-info b{color:#edf3fa}
+body.tuho-dark .person small,body.tuho-dark .chat-head small,body.tuho-dark .me-info small{color:#9aaabd}
+body.tuho-dark .messages{background:#121b26}
+body.tuho-dark .bubble{background:#243242;color:#e7edf5;border:1px solid #2e4052}
+body.tuho-dark .msg-row.mine .bubble{background:#174b80;color:#fff;border-color:#205c98}
+body.tuho-dark .msg-meta{color:#93a4b8}
+body.tuho-dark .reaction,body.tuho-dark .react-btn{background:#29394b;color:#e8edf4;border-color:#3a4d62}
+body.tuho-dark .modal,body.tuho-dark .emoji-menu{background:#1b2937;color:#e8edf4;border:1px solid #34465a}
+body.tuho-dark .modal .field{background:#243242;color:#edf3fa}
+body.tuho-dark .welcome{color:#e8edf4}
+body.tuho-dark .welcome .symbol{background:#24384e}
+body.tuho-dark .empty{color:#9aaabd}
+body.tuho-dark .composer{border-top-color:#2a3746}
+body.tuho-dark .composer .field{background:#243242;color:#edf3fa}
+body.tuho-dark .chat-tools-bar,body.tuho-dark .chat-search{background:#17212d!important;color:#e8edf4!important;border-color:#2a3746!important}
+@media(max-width:720px){.theme-toggle{width:34px;height:34px}.me{gap:9px}}
+\n</style>
 </head>
 <body>
 <div id="authView" class="shell"><section class="auth">
@@ -443,7 +477,7 @@ body{background:linear-gradient(135deg,#edf4fc 0%,#f5f7fb 48%,#eaf1fa 100%);colo
 <header class="topbar"><div class="topbrand"><span class="topbrand-mark">т</span><span class="topbrand-copy"><span class="topbrand-name">TuhoChat</span><span class="topbrand-slogan">Жизнь ворам</span></span></div><div class="topbar-search"><button id="topFindBtn" type="button">⌕ <span>Поиск людей и диалогов</span></button></div><div class="topbar-right"><button id="topProfileBtn" type="button" title="Мой профиль"><span id="topUserName">Моя страница</span><img id="topAvatar" class="avatar" alt=""></button></div></header>
 <aside class="sidebar">
 <div class="side-head"><div class="brandline">ТУХОЧАТ</div><small>Общение без границ</small></div>
-<div class="me"><img id="myAvatar" class="avatar" alt=""><div class="me-info"><b id="myName">Профиль</b><small id="myLogin"></small></div><button id="profileBtn" class="btn secondary" title="Профиль">⚙</button></div>
+<div class="me"><img id="myAvatar" class="avatar" alt=""><div class="me-info"><b id="myName">Профиль</b><small id="myLogin"></small></div><button id="profileBtn" class="btn secondary" title="Профиль">⚙</button><button id="themeToggle" class="btn secondary theme-toggle" type="button" title="Переключить тему" aria-label="Переключить тему">🌙</button></div>
 <div class="side-actions"><button id="findBtn" class="btn">＋ Найти</button><button id="createGroupBtn" class="btn secondary" type="button">👥 Беседа</button><button id="logout" class="btn secondary">Выйти</button></div>
 <div class="search-wrap"><input id="searchPeople" class="field" placeholder="Поиск переписок..."></div>
 <div id="peopleList" class="list"><div class="empty">Пока нет переписок</div></div>
@@ -616,4 +650,43 @@ document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLower
 document.addEventListener('dblclick',async e=>{const bubble=e.target.closest('.bubble');if(!bubble)return;const text=bubble.innerText?.trim();if(!text)return;try{await navigator.clipboard.writeText(text);toast('Текст сообщения скопирован')}catch{}});
 document.addEventListener('click',e=>{const image=e.target.closest('.bubble img');if(!image)return;const overlay=document.createElement('div');overlay.className='modal-back';overlay.style.zIndex='40';overlay.innerHTML='<img alt="Фото" style="max-width:min(94vw,1100px);max-height:88dvh;object-fit:contain;border-radius:12px;box-shadow:0 12px 48px #0008">';overlay.querySelector('img').src=image.src;overlay.onclick=()=>overlay.remove();document.body.append(overlay)});
 </script>
-</body></html>
+<script>
+/* Theme preference and per-chat draft recovery */
+(()=>{
+ const key='tuhochat-theme';
+ const applyTheme=()=>{
+  const dark=localStorage.getItem(key)==='dark';
+  document.body.classList.toggle('tuho-dark',dark);
+  const b=document.getElementById('themeToggle');
+  if(b){b.textContent=dark?'☀️':'🌙';b.title=dark?'Включить светлую тему':'Включить тёмную тему';b.setAttribute('aria-label',b.title)}
+ };
+ applyTheme();
+ document.addEventListener('click',e=>{
+  if(e.target.closest('#themeToggle')){
+   localStorage.setItem(key,document.body.classList.contains('tuho-dark')?'light':'dark');
+   applyTheme();
+  }
+ });
+ const input=document.getElementById('messageInput');
+ if(input){
+  input.addEventListener('input',()=>{
+   if(window.activeChat)try{localStorage.setItem('tuhochat-draft-'+window.activeChat,input.value)}catch{}
+  });
+ }
+ const originalOpen=window.openChat;
+ if(typeof originalOpen==='function'){
+  window.openChat=function(...args){
+   const result=originalOpen.apply(this,args);
+   const field=document.getElementById('messageInput');
+   const id=args[0];
+   if(field){try{field.value=localStorage.getItem('tuhochat-draft-'+id)||''}catch{}}
+   return result;
+  };
+ }
+ const send=document.getElementById('sendBtn');
+ if(send)send.addEventListener('click',()=>{
+  const id=window.activeChat;
+  if(id)setTimeout(()=>{const field=document.getElementById('messageInput');if(field&&!field.value)try{localStorage.removeItem('tuhochat-draft-'+id)}catch{}},250);
+ });
+})();
+</script>\n</body></html>
