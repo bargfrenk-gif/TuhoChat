@@ -6,7 +6,9 @@ import android.os.Bundle
 import android.graphics.Color
 import android.view.Gravity
 import android.widget.*
+import android.util.Log
 import com.google.firebase.FirebaseException
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.PhoneAuthOptions
 import com.google.firebase.auth.PhoneAuthProvider
@@ -26,11 +28,17 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            Log.e("TUHOCHAT_CRASH", "CRASH in ${thread.name}", error)
+        }
+
         try {
+            FirebaseApp.initializeApp(this)
             auth = FirebaseAuth.getInstance()
             showLoginScreen()
         } catch (e: Exception) {
-            showFatalError("Ошибка запуска Firebase: ${e.message}")
+            Log.e("TUHOCHAT_CRASH", "Firebase startup error", e)
+            showFatalError("Ошибка запуска: ${e.message}")
         }
     }
 
@@ -49,13 +57,6 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
         }
 
-        val subtitle = TextView(this).apply {
-            text = "Вход по номеру телефона"
-            textSize = 18f
-            setTextColor(Color.LTGRAY)
-            gravity = Gravity.CENTER
-        }
-
         phoneInput = EditText(this).apply {
             hint = "Номер: +375XXXXXXXXX"
             setTextColor(Color.WHITE)
@@ -65,9 +66,7 @@ class MainActivity : Activity() {
 
         sendButton = Button(this).apply {
             text = "Получить SMS-код"
-            setOnClickListener {
-                sendCode()
-            }
+            setOnClickListener { sendCode() }
         }
 
         codeInput = EditText(this).apply {
@@ -79,9 +78,7 @@ class MainActivity : Activity() {
 
         val verifyButton = Button(this).apply {
             text = "Подтвердить код"
-            setOnClickListener {
-                verifyCode()
-            }
+            setOnClickListener { verifyCode() }
         }
 
         status = TextView(this).apply {
@@ -92,7 +89,6 @@ class MainActivity : Activity() {
         }
 
         layout.addView(title)
-        layout.addView(subtitle)
         layout.addView(phoneInput)
         layout.addView(sendButton)
         layout.addView(codeInput)
@@ -111,11 +107,15 @@ class MainActivity : Activity() {
         }
 
         sendButton.isEnabled = false
-        status.text = "Подключаемся к Firebase..."
+        status.text = "Проверяем подключение..."
 
         try {
-            val callbacks =
-                object : PhoneAuthProvider.OnVerificationStateChangedCallbacks() {
+            val options = PhoneAuthOptions.newBuilder(auth)
+                .setPhoneNumber(phone)
+                .setTimeout(60L, TimeUnit.SECONDS)
+                .setActivity(this)
+                .setCallbacks(object :
+                    PhoneAuthProvider.OnVerificationStateChangedCallbacks() {
 
                     override fun onVerificationCompleted(
                         credential: PhoneAuthCredential
@@ -123,12 +123,10 @@ class MainActivity : Activity() {
                         signIn(credential)
                     }
 
-                    override fun onVerificationFailed(
-                        e: FirebaseException
-                    ) {
+                    override fun onVerificationFailed(e: FirebaseException) {
                         runOnUiThread {
                             sendButton.isEnabled = true
-                            status.text = "Ошибка Firebase: ${e.localizedMessage}"
+                            status.text = "Firebase: ${e.message}"
                         }
                     }
 
@@ -139,23 +137,18 @@ class MainActivity : Activity() {
                         runOnUiThread {
                             verificationId = id
                             sendButton.isEnabled = true
-                            status.text = "Код отправлен! Проверьте SMS."
+                            status.text = "Код отправлен!"
                         }
                     }
-                }
-
-            val options = PhoneAuthOptions.newBuilder(auth)
-                .setPhoneNumber(phone)
-                .setTimeout(60L, TimeUnit.SECONDS)
-                .setActivity(this)
-                .setCallbacks(callbacks)
+                })
                 .build()
 
             PhoneAuthProvider.verifyPhoneNumber(options)
 
         } catch (e: Exception) {
+            Log.e("TUHOCHAT_CRASH", "Phone auth error", e)
             sendButton.isEnabled = true
-            status.text = "Ошибка запуска: ${e.localizedMessage}"
+            status.text = "Ошибка: ${e.javaClass.simpleName}: ${e.message}"
         }
     }
 
@@ -168,27 +161,18 @@ class MainActivity : Activity() {
             return
         }
 
-        try {
-            signIn(PhoneAuthProvider.getCredential(id, code))
-        } catch (e: Exception) {
-            status.text = "Ошибка кода: ${e.localizedMessage}"
-        }
+        signIn(PhoneAuthProvider.getCredential(id, code))
     }
 
     private fun signIn(credential: PhoneAuthCredential) {
-        try {
-            auth.signInWithCredential(credential)
-                .addOnCompleteListener(this) { task ->
-                    if (task.isSuccessful) {
-                        status.text = "Добро пожаловать в ТУХОЧАТ!"
-                    } else {
-                        status.text =
-                            "Ошибка входа: ${task.exception?.localizedMessage}"
-                    }
+        auth.signInWithCredential(credential)
+            .addOnCompleteListener(this) { task ->
+                if (task.isSuccessful) {
+                    status.text = "Добро пожаловать в ТУХОЧАТ!"
+                } else {
+                    status.text = "Ошибка входа: ${task.exception?.message}"
                 }
-        } catch (e: Exception) {
-            status.text = "Ошибка авторизации: ${e.localizedMessage}"
-        }
+            }
     }
 
     private fun showFatalError(message: String) {
