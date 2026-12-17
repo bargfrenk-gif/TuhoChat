@@ -881,7 +881,7 @@ function renderMessages(chatId,docs){
   try{
    const actions=document.createElement('div');actions.className='msg-actions';
    actions.innerHTML='<button class="reply-action" type="button">↩ Ответить</button><button class="forward-action" type="button">↗ Переслать</button><button class="copy-message-action" type="button">⧉ Копировать</button><button class="share-message-action" type="button">↗ Поделиться</button><button class="save-message-action" type="button">☆ Сохранить</button>'+(mine?((m.text&&!m.imageUrl&&!m.voiceUrl?'<button class="edit-message-action" type="button">✏️ Изменить</button>':'')+'<button class="delete-action" type="button">Удалить</button>'):'');
-   row.append(actions);
+   row.append(actions);actions.style.setProperty('display','none','important');actions.style.setProperty('visibility','hidden','important');
    row.querySelector('.reply-action').onclick=()=>{const txt=m.text||(m.imageUrl?'📷 Фото':m.voiceUrl?'🎙 Голосовое':'Сообщение');replyDraft={id:d.id,text:txt,name:mine?'Вы':$('chatName').textContent};$('replyName').textContent='Ответ: '+replyDraft.name;$('replyText').textContent=txt;$('replyPreview').classList.add('show');$('messageInput').focus()};
    row.querySelector('.forward-action').onclick=()=>forwardMessage({text:m.text||'',imageUrl:m.imageUrl||'',voiceUrl:m.voiceUrl||'',senderName:mine?'Вы':$('chatName').textContent},chatId);
    row.querySelector('.copy-message-action').onclick=async()=>{const value=m.text||m.imageUrl||m.voiceUrl||'';if(!value){toast('В сообщении нет текста для копирования',true);return}try{await navigator.clipboard.writeText(value);toast('Скопировано ✓')}catch(e){const box=document.createElement('textarea');box.value=value;document.body.append(box);box.select();try{document.execCommand('copy');toast('Скопировано ✓')}catch{toast('Не удалось скопировать',true)}box.remove()}};
@@ -892,7 +892,7 @@ function renderMessages(chatId,docs){
    saveBtn.onclick=()=>{const now=toggleSavedMessage({chatId,messageId:d.id,text:m.text||'',imageUrl:m.imageUrl||'',voiceUrl:m.voiceUrl||'',senderId:m.senderId,chatName:$('chatName').textContent,savedAt:Date.now()});saveBtn.textContent=now?'★ В избранном':'☆ Сохранить';saveBtn.classList.toggle('saved',now)};
    const del=row.querySelector('.delete-action');if(del)del.onclick=async()=>{if(!confirm('Удалить это сообщение?'))return;try{await deleteDoc(doc(db,'chats',chatId,'messages',d.id))}catch(e){toast('Не удалось удалить: '+e.message,true)}};
    row.querySelector('.bubble').oncontextmenu=e=>{e.preventDefault();if(mine&&confirm('Удалить своё сообщение?'))deleteDoc(doc(db,'chats',chatId,'messages',d.id)).catch(err=>toast(err.message,true))};
-   row.querySelector('.bubble').addEventListener('click',e=>{if(e.target.closest('a,button,audio'))return;if(window.matchMedia('(hover: none)').matches){row.classList.toggle('show-actions')}});
+   row.querySelector('.bubble').addEventListener('click',e=>{if(e.target.closest('a,button,audio'))return;if(window.matchMedia('(hover: none)').matches){const show=actions.style.visibility==='hidden';actions.style.setProperty('display',show?'flex':'none','important');actions.style.setProperty('visibility',show?'visible':'hidden','important')}});
    row.querySelectorAll('.bubble').forEach(b=>{});
    if(docs.indexOf(d)>=Math.max(0,docs.length-30))messageReactionUnsubs.push(onSnapshot(collection(db,'chats',chatId,'messages',d.id,'reactions'),rs=>{const target=row.querySelector('[data-reactions]');if(target)target.innerHTML=rs.docs.map(x=>'<span class="reaction">'+safe(x.data().emoji)+'</span>').join('')},err=>console.warn('Reaction listener:',err)));
   }catch(e){console.error('Message extras failed; message remains visible:',e);const note=document.createElement('small');note.textContent='Некоторые действия сообщения недоступны';note.style.color='#c33';row.append(note)}
@@ -1474,6 +1474,18 @@ body .msg-actions button{background:#203247!important;color:#d7e4f2!important;bo
  body #messages{gap:8px!important;padding:12px 10px!important}
  body .msg-row{max-width:88%!important}
  body .msg-row .bubble{font-size:15px!important;line-height:1.4!important}
+}
+</style>
+
+<style id="tuho-mobile-chat-layout-hardfix">
+@media(max-width:720px){
+ #messages{background:#172536!important;background-image:none!important}
+ #messages.wallpaper-blue,#messages.wallpaper-sunset,#messages.wallpaper-mint,#messages.wallpaper-lavender,#messages.wallpaper-night{background:#172536!important;background-image:none!important}
+ #chatView .tuho100-scroll,#chatView .scroll-latest{display:none!important}
+ #chatView .composer{position:relative;z-index:4}
+ #chatView .messages{min-height:0;flex:1 1 auto}
+ #chatView .msg-row{margin-bottom:10px}
+ #chatView .msg-actions{max-width:100%;overflow-wrap:anywhere}
 }
 </style>
 </body></html>
