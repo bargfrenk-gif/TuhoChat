@@ -156,6 +156,29 @@ body{background:#edeef0;color:#222;font-family:-apple-system,BlinkMacSystemFont,
  .composer{padding:9px 12px max(10px,env(safe-area-inset-bottom))}
 }
 @media(min-width:721px){.topbar-search{cursor:pointer}.sidebar{overflow:hidden}.main{overflow:hidden}}
+
+/* Detail polish: profile actions, avatars, and message composer */
+.topbar-right button{display:flex;align-items:center;gap:10px;background:transparent;color:#626d7a;font-size:13px;padding:4px 7px;border-radius:8px}
+.topbar-right button:hover{background:#f0f2f5}
+.topbar-right .avatar{object-fit:cover}
+.person{position:relative}
+.person .avatar{object-fit:cover;display:grid;place-items:center;flex:none}
+.online-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#4bb34b;margin-right:4px;vertical-align:1px}
+.person-arrow{font-size:22px;color:#aeb7c2;opacity:0;transition:opacity .15s}
+.person:hover .person-arrow,.person.active .person-arrow{opacity:1}
+.chat-profile-btn{padding:8px 12px;border-radius:8px;font-size:12px;white-space:nowrap}
+.chat-head .who{cursor:pointer}
+.chat-head .who:hover b{color:#0077ff}
+.compose-line{gap:8px}
+.emoji-btn{width:38px;height:38px;flex:none;border-radius:50%;background:#f0f2f5;color:#626d7a;font-size:21px}
+.emoji-btn:hover{background:#e5e8eb;color:#0077ff}
+.emoji-menu{position:fixed;z-index:10;left:max(12px,calc(50% - 540px));bottom:95px;background:#fff;border:1px solid #e1e5eb;border-radius:12px;padding:8px;box-shadow:0 8px 28px #0002;display:grid;grid-template-columns:repeat(5,38px);gap:4px}
+.emoji-menu button{background:transparent;border-radius:8px;font-size:22px;width:38px;height:38px}
+.emoji-menu button:hover{background:#f0f2f5}
+#sendBtn:disabled{opacity:.55;cursor:wait}
+.msg-row .react-btn{opacity:.72;transition:opacity .15s,transform .15s}
+.msg-row:hover .react-btn{opacity:1}
+@media(max-width:720px){.chat-profile-btn{padding:7px 9px;font-size:11px}.topbar-right{display:none}.emoji-menu{left:10px;bottom:115px}}
 </style>
 </head>
 <body>
@@ -169,7 +192,7 @@ body{background:#edeef0;color:#222;font-family:-apple-system,BlinkMacSystemFont,
 <div id="authStatus" class="status"></div><p class="muted" style="font-size:12px">Без SMS и подтверждения почты.</p>
 </section></div>
 <div id="appView" class="app hidden">
-<header class="topbar"><div class="topbrand"><span class="topbrand-mark">т</span><span>TuhoChat</span></div><div class="topbar-search"><button id="topFindBtn" type="button">⌕ <span>Поиск людей и диалогов</span></button></div><div class="topbar-right"><span id="topUserName">Моя страница</span><img id="topAvatar" class="avatar" alt=""></div></header>
+<header class="topbar"><div class="topbrand"><span class="topbrand-mark">т</span><span>TuhoChat</span></div><div class="topbar-search"><button id="topFindBtn" type="button">⌕ <span>Поиск людей и диалогов</span></button></div><div class="topbar-right"><button id="topProfileBtn" type="button" title="Мой профиль"><span id="topUserName">Моя страница</span><img id="topAvatar" class="avatar" alt=""></button></div></header>
 <aside class="sidebar">
 <div class="side-head"><div class="brandline">ТУХОЧАТ</div><small>Общение без границ</small></div>
 <div class="me"><img id="myAvatar" class="avatar" alt=""><div class="me-info"><b id="myName">Профиль</b><small id="myLogin"></small></div><button id="profileBtn" class="btn secondary" title="Профиль">⚙</button></div>
@@ -180,9 +203,9 @@ body{background:#edeef0;color:#222;font-family:-apple-system,BlinkMacSystemFont,
 <main class="main">
 <div id="emptyState" class="welcome"><div class="symbol">💬</div><h2>Привет в TuhoChat!</h2><p class="muted">Найди друга и начни общаться.</p><button id="findFirst" class="btn">Найти пользователя</button></div>
 <section id="chatView" class="hidden" style="display:flex;flex-direction:column;min-height:0;height:100%">
-<header class="chat-head"><button id="backBtn" class="btn secondary" style="padding:8px 11px">←</button><img id="chatAvatar" class="avatar" alt=""><div class="who"><b id="chatName">Собеседник</b><small id="chatPresence"> </small></div></header>
+<header class="chat-head"><button id="backBtn" class="btn secondary" style="padding:8px 11px">←</button><img id="chatAvatar" class="avatar" alt=""><div class="who"><b id="chatName">Собеседник</b><small id="chatPresence"> </small></div><button id="chatProfileBtn" class="btn secondary chat-profile-btn" type="button" title="Открыть профиль">Профиль</button></header>
 <div id="messages" class="messages"></div><div id="typing" class="typing"></div>
-<div class="composer"><div class="compose-line"><input id="messageInput" class="field" placeholder="Написать сообщение..."><button id="sendBtn" class="btn">➤</button></div>
+<div class="composer"><div class="compose-line"><button id="emojiBtn" class="emoji-btn" type="button" title="Добавить эмодзи">☺</button><input id="messageInput" class="field" placeholder="Написать сообщение..."><button id="sendBtn" class="btn" title="Отправить">➤</button></div>
 <div class="tools"><label class="btn secondary" for="imageFile">📷 Фото</label><input id="imageFile" type="file" accept="image/*"><button id="recordBtn" class="btn secondary">🎙 Голосовое</button><span id="recordStatus" class="muted" style="font-size:12px"></span></div></div>
 </section>
 </main></div>
@@ -221,14 +244,14 @@ async function loadMe(){const s=await getDoc(doc(db,'publicProfiles',currentUser
 async function setPresence(online){if(currentUser)try{await setDoc(doc(db,'publicProfiles',currentUser.uid),{isOnline:online,lastSeen:serverTimestamp()},{merge:true})}catch{}}
 window.addEventListener('pagehide',()=>{if(currentUser)setPresence(false)});
 function listenChats(){chatsUnsub?.();chatsUnsub=onSnapshot(query(collection(db,'chats'),where('participants','array-contains',currentUser.uid)),async snap=>{try{const rows=await Promise.all(snap.docs.map(async d=>{const other=(d.data().participants||[]).find(x=>x!==currentUser.uid);if(!other)return null;const p=(await getDoc(doc(db,'publicProfiles',other))).data()||{};return{id:d.id,other,p}}));window.chatRows=rows.filter(Boolean);renderChatList()}catch(e){console.error('Не удалось обновить список чатов',e)}})}
-function renderChatList(){const filter=$('searchPeople').value.toLowerCase();const rows=(window.chatRows||[]).filter(x=>(x.p.displayName||x.p.username||'').toLowerCase().includes(filter));$('peopleList').innerHTML=rows.length?'':'<div class="empty">Пока нет переписок. Нажми «Найти».</div>';rows.forEach(x=>{const el=document.createElement('div');el.className='person'+(activeChat===x.id?' active':'');el.innerHTML='<div class="avatar">'+safe((x.p.displayName||x.p.username||'?').slice(0,1).toUpperCase())+'</div><div class="details"><b>'+safe(x.p.displayName||x.p.username||'Пользователь')+'</b><small>'+(x.p.isOnline?'🟢 В сети':'⚪ Был недавно')+'</small></div>';el.onclick=()=>openChat(x.id,x.other,x.p);$('peopleList').append(el)})}
+function renderChatList(){const filter=$('searchPeople').value.toLowerCase();const rows=(window.chatRows||[]).filter(x=>(x.p.displayName||x.p.username||'').toLowerCase().includes(filter));$('peopleList').innerHTML=rows.length?'':'<div class="empty"><div style="font-size:28px;margin-bottom:8px">💬</div>Здесь появятся ваши переписки.<br>Найди человека, чтобы начать общение.</div>';rows.forEach(x=>{const el=document.createElement('div');el.className='person'+(activeChat===x.id?' active':'');const name=x.p.displayName||x.p.username||'Пользователь';const pic=x.p.photoUrl?'<img class="avatar" src="'+safe(x.p.photoUrl)+'" alt="">':'<div class="avatar">'+safe(name.slice(0,1).toUpperCase())+'</div>';el.innerHTML=pic+'<div class="details"><b>'+safe(name)+'</b><small>'+(x.p.isOnline?'<span class="online-dot"></span> В сети':'@'+safe(x.p.username||'пользователь'))+'</small></div><span class="person-arrow">›</span>';el.onclick=()=>openChat(x.id,x.other,x.p);$('peopleList').append(el)})}
 $('searchPeople').oninput=renderChatList;
 async function findUsers(){showModal('Найти пользователя','<input id="findQuery" class="field" placeholder="Имя пользователя"><button id="doFind" class="btn full">Искать</button><div id="findResults"></div>');$('doFind').onclick=async()=>{const q=$('findQuery').value.trim().toLowerCase();if(q.length<2){$('findResults').textContent='Введи хотя бы 2 буквы';return}const s=await getDocs(query(collection(db,'publicProfiles'),where('nameSearch','>=',q),where('nameSearch','<=',q+'\uf8ff'),limit(20)));const target=$('findResults');target.innerHTML='';const found=s.docs.filter(d=>d.id!==currentUser.uid);if(!found.length){target.textContent='Пользователи не найдены';return}found.forEach(d=>{const p=d.data(),b=document.createElement('button');b.className='btn secondary full';b.textContent='💬 '+(p.displayName||p.username||'Пользователь');b.onclick=()=>{ $('modalRoot').innerHTML='';createChat(d.id)};target.append(b)})}}
-$('findBtn').onclick=findUsers;$('findFirst').onclick=findUsers;$('topFindBtn').onclick=findUsers;
+$('findBtn').onclick=findUsers;$('findFirst').onclick=findUsers;$('topFindBtn').onclick=findUsers;$('topProfileBtn').onclick=()=>$('profileBtn').click();$('chatProfileBtn').onclick=()=>viewOtherProfile();$('emojiBtn').onclick=()=>{const input=$('messageInput'),emojis=['😀','😂','❤️','😍','👍','🔥','🥹','😎','🎉','🤝'];const menu=document.createElement('div');menu.className='emoji-menu';menu.innerHTML=emojis.map(e=>'<button type="button">'+e+'</button>').join('');document.querySelector('.emoji-menu')?.remove();$('modalRoot').append(menu);menu.querySelectorAll('button').forEach(b=>b.onclick=()=>{input.value+=b.textContent;input.focus();menu.remove()});setTimeout(()=>document.addEventListener('click',function closeEmoji(e){if(!menu.contains(e.target)&&e.target!==$('emojiBtn')){menu.remove();document.removeEventListener('click',closeEmoji)}},{once:true}),0)};
 async function createChat(other){const ids=[currentUser.uid,other].sort(),id=ids.join('_'),chatRef=doc(db,'chats',id);const existing=await getDoc(chatRef);if(!existing.exists())await setDoc(chatRef,{participants:ids,createdAt:serverTimestamp()});const p=(await getDoc(doc(db,'publicProfiles',other))).data()||{};openChat(id,other,p)}
 function stopListeners(){unsubs.forEach(f=>f());unsubs=[];messageReactionUnsubs.forEach(f=>f());messageReactionUnsubs=[];if(typingTimer)clearTimeout(typingTimer)}
 async function viewOtherProfile(){if(!activeOther)return;try{const snap=await getDoc(doc(db,'publicProfiles',activeOther));const p=snap.data()||{};const name=p.displayName||p.username||'Пользователь';const photo=p.photoUrl?'<img src="'+safe(p.photoUrl)+'" alt="" style="width:88px;height:88px;border-radius:50%;object-fit:cover;margin:0 auto 14px;display:block">':'<div class="avatar" style="width:88px;height:88px;font-size:30px;margin:0 auto 14px">'+safe(name.slice(0,1).toUpperCase())+'</div>';showModal('Профиль собеседника','<div style="text-align:center">'+photo+'<h2 style="margin:0 0 5px">'+safe(name)+'</h2><p class="muted" style="margin:0 0 12px">@'+safe(p.username||'')+'</p><p>'+(p.isOnline?'🟢 В сети':'⚪ Был недавно')+'</p><button id="closeUserProfile" class="btn secondary full">Закрыть</button></div>');$('closeUserProfile').onclick=()=>$('modalRoot').innerHTML=''}catch(e){alert('Не удалось открыть профиль: '+e.message)}}
-function openChat(id,other,p){stopListeners();activeChat=id;activeOther=other;$('appView').classList.add('mobile-chat');$('emptyState').classList.add('hidden');$('chatView').classList.remove('hidden');$('chatName').textContent=p.displayName||p.username||'Пользователь';avatar($('chatAvatar'),p);$('chatPresence').textContent=p.isOnline?'🟢 В сети':'⚪ Был недавно';$('chatAvatar').onclick=viewOtherProfile;$('chatName').onclick=viewOtherProfile;$('messages').innerHTML='';renderChatList();
+function openChat(id,other,p){stopListeners();activeChat=id;activeOther=other;$('appView').classList.add('mobile-chat');$('emptyState').classList.add('hidden');$('chatView').classList.remove('hidden');$('chatName').textContent=p.displayName||p.username||'Пользователь';avatar($('chatAvatar'),p);$('chatPresence').textContent=p.isOnline?'🟢 В сети':'⚪ Был недавно';$('chatAvatar').onclick=viewOtherProfile;$('chatName').onclick=viewOtherProfile;$('chatProfileBtn').onclick=viewOtherProfile;$('messages').innerHTML='';renderChatList();
 unsubs.push(onSnapshot(doc(db,'publicProfiles',other),s=>{const v=s.data()||{};$('chatName').textContent=v.displayName||v.username||'Пользователь';$('chatPresence').textContent=v.isOnline?'🟢 В сети':'⚪ Был недавно';avatar($('chatAvatar'),v)}));
 unsubs.push(onSnapshot(doc(db,'chats',id),s=>{const uid=s.data()?.typingUid;$('typing').textContent=uid&&uid!==currentUser.uid?'✍️ Печатает...':''}));
 unsubs.push(onSnapshot(query(collection(db,'chats',id,'messages'),orderBy('createdAt','asc')),snap=>renderMessages(id,snap.docs)));
