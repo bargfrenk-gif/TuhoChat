@@ -1257,10 +1257,27 @@ document.addEventListener('click',e=>{
  e.stopPropagation();
  if(e.stopImmediatePropagation)e.stopImmediatePropagation();
  try{document.activeElement?.blur?.();$('messageInput')?.blur?.()}catch{}
- try{window.tuhoCloseActiveChat?.()}catch(err){console.error('Chat close failed:',err)}
+ try{if(typeof window.tuhoCloseActiveChat==='function')window.tuhoCloseActiveChat()}catch(err){console.error('Chat state cleanup failed:',err)}
+ // Независимый аварийный переход интерфейса: кнопка обязана закрыть экран,
+ // даже если модуль чата не смог выполнить свою функцию очистки.
+ const app=document.getElementById('appView');
+ const view=document.getElementById('chatView');
+ const empty=document.getElementById('emptyState');
+ app?.classList.remove('mobile-chat');
+ view?.classList.add('hidden');
+ empty?.classList.remove('hidden');
+ try{if(location.hash==='#chat')history.replaceState(history.state,'',location.pathname+location.search)}catch{}
  backGuard=false;
 },true);
-window.addEventListener('popstate',()=>{const app=document.getElementById('appView');if(app?.classList.contains('mobile-chat')){try{window.tuhoCloseActiveChat?.()}catch(e){console.warn('Browser back cleanup failed:',e)}app.classList.remove('mobile-chat');const view=document.getElementById('chatView');view?.classList.add('hidden');document.getElementById('emptyState')?.classList.remove('hidden');backGuard=false}});
+window.addEventListener('popstate',()=>{
+ const app=document.getElementById('appView');
+ if(!app?.classList.contains('mobile-chat'))return;
+ try{if(typeof window.tuhoCloseActiveChat==='function')window.tuhoCloseActiveChat()}catch(e){console.warn('Browser back cleanup failed:',e)}
+ app.classList.remove('mobile-chat');
+ document.getElementById('chatView')?.classList.add('hidden');
+ document.getElementById('emptyState')?.classList.remove('hidden');
+ backGuard=false;
+});
 document.addEventListener('click',e=>{if(e.target.closest('#peopleList .person')&&innerWidth<=720)pushChatState()});
 
 /* 8. Copy message time from its metadata with a tap. */
