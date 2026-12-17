@@ -8,33 +8,31 @@ import android.widget.LinearLayout
 import android.widget.TextView
 
 class MainActivity : Activity() {
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val layout = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(32, 32, 32, 32)
-            setBackgroundColor(Color.rgb(18, 24, 38))
-        }
+        val layout = LinearLayout(this)
+        layout.orientation = LinearLayout.VERTICAL
+        layout.gravity = Gravity.CENTER
+        layout.setPadding(32, 32, 32, 32)
+        layout.setBackgroundColor(Color.rgb(18, 24, 38))
 
-        val title = TextView(this).apply {
-            text = "ТУХОЧАТ"
-            textSize = 34f
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
-        }
+        val title = TextView(this)
+        title.text = "ТУХОЧАТ"
+        title.textSize = 34f
+        title.setTextColor(Color.WHITE)
+        title.gravity = Gravity.CENTER
 
-        val subtitle = TextView(this).apply {
-            text = "Твой чат начинается здесь"
-            textSize = 16f
-            setTextColor(Color.LTGRAY)
-            gravity = Gravity.CENTER
-            setPadding(0, 16, 0, 0)
-        }
+        val subtitle = TextView(this)
+        subtitle.text = "Добро пожаловать!"
+        subtitle.textSize = 18f
+        subtitle.setTextColor(Color.LTGRAY)
+        subtitle.gravity = Gravity.CENTER
 
         layout.addView(title)
         layout.addView(subtitle)
+
         setContentView(layout)
     }
 }
