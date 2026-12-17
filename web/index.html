@@ -563,7 +563,7 @@ function stopListeners(){unsubs.forEach(f=>f());unsubs=[];messageReactionUnsubs.
 async function viewOtherProfile(){if(activeChatData?.isGroup||activeChatData?.type==='group')return openGroupSettings();if(!activeOther)return;try{const snap=await getDoc(doc(db,'publicProfiles',activeOther));const p=snap.data()||{};const name=p.displayName||p.username||'Пользователь';const photo=p.photoUrl?'<img src="'+safe(p.photoUrl)+'" alt="" style="width:88px;height:88px;border-radius:50%;object-fit:cover;margin:0 auto 14px;display:block">':'<div class="avatar" style="width:88px;height:88px;font-size:30px;margin:0 auto 14px">'+safe(name.slice(0,1).toUpperCase())+'</div>';showModal('Профиль собеседника','<div style="text-align:center">'+photo+'<h2 style="margin:0 0 5px">'+safe(name)+'</h2><p class="muted" style="margin:0 0 12px">@'+safe(p.username||'')+'</p><p>'+(p.isOnline?'🟢 В сети':'⚪ Был недавно')+'</p><button id="closeUserProfile" class="btn secondary full">Закрыть</button></div>');$('closeUserProfile').onclick=()=>$('modalRoot').innerHTML=''}catch(e){alert('Не удалось открыть профиль: '+e.message)}}
 async function markChatRead(chatId){try{await updateDoc(doc(db,'chats',chatId),{['readBy.'+currentUser.uid]:serverTimestamp()})}catch(e){console.warn('Не удалось отметить чат прочитанным',e)}}
 async function updateChatPreview(chatId,preview){try{await updateDoc(doc(db,'chats',chatId),{lastMessage:preview,lastMessageAt:serverTimestamp(),lastSenderId:currentUser.uid})}catch(e){console.warn('Не удалось обновить превью чата',e)}}
-function openChat(id,other,p,chatInfo=null){stopListeners();if(activeChat!==id)clearReply();messageSearchTerm='';activeChat=id;activeOther=other;activeChatData=chatInfo||{type:'direct',participants:[currentUser.uid,other]};ensureChatTools();if($('chatSearchInput'))$('chatSearchInput').value='';if($('chatSearchPanel'))$('chatSearchPanel').classList.remove('show');$('appView').classList.add('mobile-chat');$('emptyState').classList.add('hidden');$('chatView').classList.remove('hidden');const group=activeChatData?.isGroup||activeChatData?.type==='group';$('chatName').textContent=group?(activeChatData.groupName||activeChatData.name||'Новая беседа'):(p.displayName||p.username||'Пользователь');if(group){$('chatAvatar').removeAttribute('src');$('chatAvatar').classList.add('group-avatar');$('chatAvatar').textContent='👥';$('chatPresence').textContent=(activeChatData.memberCount||activeChatData.participants?.length||2)+' участников';}else{$('chatAvatar').classList.remove('group-avatar');$('chatAvatar').textContent='';avatar($('chatAvatar'),p);$('chatPresence').textContent=p.isOnline?'🟢 В сети':'⚪ Был недавно';}$('chatAvatar').onclick=viewOtherProfile;$('chatName').onclick=viewOtherProfile;$('chatProfileBtn').onclick=viewOtherProfile;$('messages').innerHTML='';markChatRead(id);renderChatList();
+function openChat(id,other,p,chatInfo=null){stopListeners();if(activeChat!==id)clearReply();messageSearchTerm='';activeChat=id;try{$('messageInput').value=localStorage.getItem('tuhochat-draft-'+id)||''}catch{$('messageInput').value=''}activeOther=other;activeChatData=chatInfo||{type:'direct',participants:[currentUser.uid,other]};ensureChatTools();if($('chatSearchInput'))$('chatSearchInput').value='';if($('chatSearchPanel'))$('chatSearchPanel').classList.remove('show');$('appView').classList.add('mobile-chat');$('emptyState').classList.add('hidden');$('chatView').classList.remove('hidden');const group=activeChatData?.isGroup||activeChatData?.type==='group';$('chatName').textContent=group?(activeChatData.groupName||activeChatData.name||'Новая беседа'):(p.displayName||p.username||'Пользователь');if(group){$('chatAvatar').removeAttribute('src');$('chatAvatar').classList.add('group-avatar');$('chatAvatar').textContent='👥';$('chatPresence').textContent=(activeChatData.memberCount||activeChatData.participants?.length||2)+' участников';}else{$('chatAvatar').classList.remove('group-avatar');$('chatAvatar').textContent='';avatar($('chatAvatar'),p);$('chatPresence').textContent=p.isOnline?'🟢 В сети':'⚪ Был недавно';}$('chatAvatar').onclick=viewOtherProfile;$('chatName').onclick=viewOtherProfile;$('chatProfileBtn').onclick=viewOtherProfile;$('messages').innerHTML='';markChatRead(id);renderChatList();
 if(!group)unsubs.push(onSnapshot(doc(db,'publicProfiles',other),s=>{const v=s.data()||{};$('chatName').textContent=v.displayName||v.username||'Пользователь';$('chatPresence').textContent=v.isOnline?'🟢 В сети':'⚪ Был недавно';avatar($('chatAvatar'),v)}));
 unsubs.push(onSnapshot(doc(db,'chats',id),s=>{const data=s.data()||{},uid=data.typingUid;if(data.type==='group'||(data.participants||[]).length>2){activeChatData={...activeChatData,...data,isGroup:true};$('chatName').textContent=data.name||'Новая беседа';$('chatPresence').textContent=(data.participants||[]).length+' участников';}else if(activeChatData)activeChatData={...activeChatData,...data};$('typing').textContent=uid&&uid!==currentUser.uid?'✍️ Печатает...':''}));
 unsubs.push(onSnapshot(query(collection(db,'chats',id,'messages'),orderBy('createdAt','asc')),snap=>{renderMessages(id,snap.docs);markChatRead(id)}));
@@ -593,11 +593,11 @@ function renderMessages(chatId,docs){
  if(near)area.scrollTop=area.scrollHeight;
  filterVisibleMessages();
 }
-async function sendText(){const text=$('messageInput').value.trim(),chatId=activeChat;if(!text||!chatId||!currentUser)return;const button=$('sendBtn');button.disabled=true;try{const payload={senderId:currentUser.uid,text,createdAt:serverTimestamp()};if(replyDraft)payload.replyTo={id:replyDraft.id,text:replyDraft.text,name:replyDraft.name};await addDoc(collection(db,'chats',chatId,'messages'),payload);updateChatPreview(chatId,text);if(activeChat===chatId){$('messageInput').value='';clearReply()}await updateDoc(doc(db,'chats',chatId),{typingUid:null})}catch(e){toast('Ошибка отправки: '+e.message,true)}finally{button.disabled=false}}
+async function sendText(){const text=$('messageInput').value.trim(),chatId=activeChat;if(!text||!chatId||!currentUser)return;const button=$('sendBtn');button.disabled=true;try{const payload={senderId:currentUser.uid,text,createdAt:serverTimestamp()};if(replyDraft)payload.replyTo={id:replyDraft.id,text:replyDraft.text,name:replyDraft.name};await addDoc(collection(db,'chats',chatId,'messages'),payload);updateChatPreview(chatId,text);if(activeChat===chatId){$('messageInput').value='';try{localStorage.removeItem('tuhochat-draft-'+chatId)}catch{}clearReply()}await updateDoc(doc(db,'chats',chatId),{typingUid:null})}catch(e){toast('Ошибка отправки: '+e.message,true)}finally{button.disabled=false}}
 function clearReply(){replyDraft=null;$('replyPreview').classList.remove('show');$('replyName').textContent='Ответ';$('replyText').textContent=''}
 $('cancelReply').onclick=clearReply;
 $('sendBtn').onclick=sendText;$('messageInput').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendText()}};
-$('messageInput').oninput=()=>{if(!activeChat)return;updateDoc(doc(db,'chats',activeChat),{typingUid:currentUser.uid}).catch(()=>{});clearTimeout(typingTimer);typingTimer=setTimeout(()=>updateDoc(doc(db,'chats',activeChat),{typingUid:null}).catch(()=>{}),2200)};
+$('messageInput').oninput=()=>{if(!activeChat)return;try{localStorage.setItem('tuhochat-draft-'+activeChat,$('messageInput').value)}catch{}updateDoc(doc(db,'chats',activeChat),{typingUid:currentUser.uid}).catch(()=>{});clearTimeout(typingTimer);typingTimer=setTimeout(()=>updateDoc(doc(db,'chats',activeChat),{typingUid:null}).catch(()=>{}),2200)};
 async function upload(file,kind){if(!file)throw Error('Файл не выбран');const max=kind==='image'?8*1024*1024:15*1024*1024;if(file.size>max)throw Error(kind==='image'?'Фото должно быть меньше 8 МБ':'Голосовое должно быть меньше 15 МБ');const data=new FormData();data.append('file',file);data.append('upload_preset',cloud.preset);const endpoint=kind==='image'?'image':'auto';const r=await fetch('https://api.cloudinary.com/v1_1/'+cloud.name+'/'+endpoint+'/upload',{method:'POST',body:data});const j=await r.json();if(!r.ok)throw Error(j.error?.message||'Ошибка загрузки');return j.secure_url}
 $('imageFile').onchange=async e=>{const file=e.target.files[0],chatId=activeChat;if(!file||!chatId)return;if(!file.type.startsWith('image/')){alert('Выбери изображение.');e.target.value='';return}try{$('recordStatus').textContent='Загружаем фото…';const url=await upload(file,'image');await addDoc(collection(db,'chats',chatId,'messages'),{senderId:currentUser.uid,text:'',imageUrl:url,createdAt:serverTimestamp()});updateChatPreview(chatId,'📷 Фото');$('recordStatus').textContent='Фото отправлено ✓'}catch(err){alert(err.message)}e.target.value=''};
 $('recordBtn').onclick=async()=>{if(recorder?.state==='recording'){recorder.stop();$('recordBtn').textContent='🎙 Голосовое';$('recordStatus').textContent='Отправляем…';return}if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){alert('Запись голосовых не поддерживается этим браузером.');return}try{const recordingChatId=activeChat;if(!recordingChatId)return;const stream=await navigator.mediaDevices.getUserMedia({audio:true});recordChunks=[];recorder=new MediaRecorder(stream);recordStarted=Date.now();recorder.ondataavailable=e=>{if(e.data.size)recordChunks.push(e.data)};recorder.onstop=async()=>{stream.getTracks().forEach(t=>t.stop());try{const blob=new Blob(recordChunks,{type:recorder.mimeType||'audio/webm'});const url=await upload(blob,'voice');await addDoc(collection(db,'chats',recordingChatId,'messages'),{senderId:currentUser.uid,text:'',type:'voice',voiceUrl:url,voiceDurationMs:Date.now()-recordStarted,createdAt:serverTimestamp()});updateChatPreview(recordingChatId,'🎙 Голосовое');$('recordStatus').textContent='Голосовое отправлено ✓'}catch(e){alert('Ошибка отправки: '+e.message)}};recorder.start();$('recordBtn').textContent='⏹ Остановить';$('recordStatus').textContent='Идёт запись…'}catch(e){alert('Нет доступа к микрофону: '+e.message)}};
@@ -651,42 +651,20 @@ document.addEventListener('dblclick',async e=>{const bubble=e.target.closest('.b
 document.addEventListener('click',e=>{const image=e.target.closest('.bubble img');if(!image)return;const overlay=document.createElement('div');overlay.className='modal-back';overlay.style.zIndex='40';overlay.innerHTML='<img alt="Фото" style="max-width:min(94vw,1100px);max-height:88dvh;object-fit:contain;border-radius:12px;box-shadow:0 12px 48px #0008">';overlay.querySelector('img').src=image.src;overlay.onclick=()=>overlay.remove();document.body.append(overlay)});
 </script>
 <script>
-/* Theme preference and per-chat draft recovery */
+/* Persistent theme preference */
 (()=>{
  const key='tuhochat-theme';
- const applyTheme=()=>{
+ const apply=()=>{
   const dark=localStorage.getItem(key)==='dark';
   document.body.classList.toggle('tuho-dark',dark);
-  const b=document.getElementById('themeToggle');
-  if(b){b.textContent=dark?'☀️':'🌙';b.title=dark?'Включить светлую тему':'Включить тёмную тему';b.setAttribute('aria-label',b.title)}
+  const button=document.getElementById('themeToggle');
+  if(button){button.textContent=dark?'☀️':'🌙';button.title=dark?'Включить светлую тему':'Включить тёмную тему';button.setAttribute('aria-label',button.title)}
  };
- applyTheme();
+ apply();
  document.addEventListener('click',e=>{
   if(e.target.closest('#themeToggle')){
    localStorage.setItem(key,document.body.classList.contains('tuho-dark')?'light':'dark');
-   applyTheme();
+   apply();
   }
  });
- const input=document.getElementById('messageInput');
- if(input){
-  input.addEventListener('input',()=>{
-   if(window.activeChat)try{localStorage.setItem('tuhochat-draft-'+window.activeChat,input.value)}catch{}
-  });
- }
- const originalOpen=window.openChat;
- if(typeof originalOpen==='function'){
-  window.openChat=function(...args){
-   const result=originalOpen.apply(this,args);
-   const field=document.getElementById('messageInput');
-   const id=args[0];
-   if(field){try{field.value=localStorage.getItem('tuhochat-draft-'+id)||''}catch{}}
-   return result;
-  };
- }
- const send=document.getElementById('sendBtn');
- if(send)send.addEventListener('click',()=>{
-  const id=window.activeChat;
-  if(id)setTimeout(()=>{const field=document.getElementById('messageInput');if(field&&!field.value)try{localStorage.removeItem('tuhochat-draft-'+id)}catch{}},250);
- });
-})();
-</script>\n</body></html>
+})();</script>\n</body></html>
