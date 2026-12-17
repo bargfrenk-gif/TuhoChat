@@ -689,10 +689,12 @@ window.addEventListener('unhandledrejection', e => {
 </script>
 <script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
-import {getAuth,onAuthStateChanged,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
+import {getAuth,onAuthStateChanged,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut,setPersistence,browserLocalPersistence} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
 import {getFirestore,collection,doc,setDoc,getDoc,getDocs,getDocsFromCache,getDocsFromServer,addDoc,deleteDoc,query,where,orderBy,limit,onSnapshot,serverTimestamp,updateDoc} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
 const firebaseConfig={apiKey:"AIzaSyDdgsVu6AA3W5sRiE4U4pX-VCjvd8pENog",authDomain:"tuhochat.firebaseapp.com",projectId:"tuhochat"};
 const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
+// Keep the Firebase session in Safari's local browser storage across tabs and restarts.
+try{await setPersistence(auth,browserLocalPersistence)}catch(e){console.warn('Persistent Safari sign-in could not be enabled',e)}
 const $=id=>document.getElementById(id);
 let currentUser=null,currentProfile={},activeChat=null,activeOther=null,activeChatData=null,replyDraft=null,unsubs=[],messageReactionUnsubs=[],chatsUnsub=null,searchUnsub=null,typingTimer=null,recorder=null,recordChunks=[],recordStarted=0;
 const publicProfileCache=new Map();
