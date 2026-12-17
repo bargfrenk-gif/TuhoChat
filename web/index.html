@@ -1487,5 +1487,33 @@ body .msg-actions button{background:#203247!important;color:#d7e4f2!important;bo
  #chatView .msg-row{margin-bottom:10px}
  #chatView .msg-actions{max-width:100%;overflow-wrap:anywhere}
 }
+
+<style id="tuho-mobile-screenshot-repair">
+/* One authoritative mobile chat layout: message tools hidden until a bubble is tapped. */
+@media(max-width:720px){
+ body #chatView #messages .msg-row .msg-actions[hidden],
+ body.tuho-actions-always #chatView #messages .msg-row .msg-actions[hidden]{
+   display:none!important;visibility:hidden!important;opacity:0!important;
+   position:absolute!important;pointer-events:none!important
+ }
+ body #chatView #messages .msg-row .msg-actions:not([hidden]){
+   display:flex!important;visibility:visible!important;opacity:1!important;
+   position:static!important;pointer-events:auto!important
+ }
+ body #chatView .tuho100-scroll,
+ body #chatView .scroll-latest{display:none!important;visibility:hidden!important}
+ body #chatView #messages,
+ body #chatView #messages.wallpaper-blue,
+ body #chatView #messages.wallpaper-sunset,
+ body #chatView #messages.wallpaper-mint,
+ body #chatView #messages.wallpaper-lavender,
+ body #chatView #messages.wallpaper-night{
+   background:#172536!important;background-image:none!important
+ }
+ #tuhoPowerBtn{display:none!important}
+ #chatView .composer{position:relative!important;z-index:5!important}
+ #chatView .messages{position:relative;z-index:1}
+}
+</style>
 </style>
 </body></html>
