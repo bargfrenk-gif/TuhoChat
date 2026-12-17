@@ -1065,10 +1065,21 @@ document.addEventListener('click',e=>{const image=e.target.closest('.bubble img'
 (()=>{
  let installPrompt=null;const btn=document.getElementById('installAppBtn');
  const standalone=()=>window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true;
+ const isIOS=()=>/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
  const hide=()=>{if(btn)btn.classList.add('hidden')};
+ const showIOSHelp=()=>{
+  const root=document.getElementById('modalRoot');if(!root)return;
+  root.innerHTML='<div class="modal-back" id="iosInstallBackdrop"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="iosInstallTitle" style="width:min(100%,440px)"><div style="font-size:34px;text-align:center;margin-bottom:8px">📲</div><h2 id="iosInstallTitle" style="text-align:center">TuhoChat на рабочем столе</h2><p class="muted" style="font-size:13px;text-align:center">На iPhone приложение добавляется через меню Safari — это займёт несколько секунд.</p><ol style="padding-left:23px;line-height:1.7;font-size:14px"><li>Открой TuhoChat именно в <b>Safari</b>.</li><li>Нажми кнопку <b>«Поделиться»</b> <span style="color:#0878f9;font-size:19px">□↑</span> внизу экрана (или вверху на некоторых версиях iPad).</li><li>Прокрути меню и выбери <b>«На экран Домой»</b>.</li><li>Нажми <b>«Добавить»</b> в правом верхнем углу.</li></ol><div style="background:#eaf3ff;border-radius:10px;padding:10px 12px;font-size:12px;color:#24517e">После этого значок TuhoChat появится на рабочем столе и будет открываться как приложение.</div><button id="closeIOSInstall" class="btn full" type="button" style="margin-top:14px">Понятно</button></section></div>';
+  const close=()=>{root.innerHTML=''};document.getElementById('closeIOSInstall').onclick=close;document.getElementById('iosInstallBackdrop').onclick=e=>{if(e.target.id==='iosInstallBackdrop')close()};
+ };
  if(standalone())hide();
+ else if(isIOS()&&btn){btn.classList.remove('hidden');btn.textContent='＋ На экран Домой';btn.title='Инструкция по добавлению TuhoChat на iPhone/iPad'}
  window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();installPrompt=event;if(btn){btn.classList.remove('hidden');btn.textContent='＋ Установить приложение'}});
- btn?.addEventListener('click',async()=>{if(!installPrompt)return;installPrompt.prompt();const choice=await installPrompt.userChoice;installPrompt=null;hide();if(choice?.outcome==='accepted')btn.textContent='✓ Устанавливается'});
+ btn?.addEventListener('click',async()=>{
+  if(isIOS()){showIOSHelp();return}
+  if(!installPrompt){if(btn)btn.title='Открой меню браузера и выбери «Установить приложение»';return}
+  installPrompt.prompt();const choice=await installPrompt.userChoice;installPrompt=null;hide();if(choice?.outcome==='accepted')btn.textContent='✓ Устанавливается';
+ });
  window.addEventListener('appinstalled',()=>{installPrompt=null;hide()});
  if('serviceWorker'in navigator&&/^https?:$/.test(location.protocol))window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(err=>console.warn('TuhoChat offline shell unavailable',err)));
 })();
