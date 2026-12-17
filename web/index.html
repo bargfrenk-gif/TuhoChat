@@ -193,7 +193,16 @@ body{background:#edeef0;color:#222;font-family:-apple-system,BlinkMacSystemFont,
 .person:hover .pin-chat{opacity:1}
 .person.active .person-sub small{color:#626d7a}
 @media(max-width:720px){.person{padding:9px}.person .avatar{width:42px;height:42px}.pin-chat{opacity:.8}}
-</style>
+
+/* iOS Safari: prevent automatic zoom when focusing form fields */
+@media(max-width:720px){
+  input,textarea,select,button.field,.field,
+  .modal input,.modal textarea{
+    font-size:16px!important;
+  }
+  input[type=file]{font-size:16px!important}
+}
+\n</style>
 </head>
 <body>
 <div id="authView" class="shell"><section class="auth">
