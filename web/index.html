@@ -715,7 +715,19 @@ async function saveProfile(username){const u=auth.currentUser;if(!u)return;const
 $('register').onclick=async()=>{const n=$('login').value.trim(),p=$('password').value;if(!validName(n))return status('Логин: 3–20 символов, латинские буквы, цифры, точка, _ или -');if(p.length<6)return status('Пароль должен быть не короче 6 символов');if(p!==$('confirm').value)return status('Пароли не совпадают');status('Создаём аккаунт…');try{await createUserWithEmailAndPassword(auth,usernameEmail(n),p);await saveProfile(n.toLowerCase())}catch(e){status(e.code==='auth/email-already-in-use'?'Этот логин уже занят. Выбери другой.':e.message)}};
 $('signIn').onclick=async()=>{const n=$('login').value.trim(),p=$('password').value;if(!validName(n))return status('Введи корректный логин');if(!p)return status('Введи пароль');status('Входим…');try{await signInWithEmailAndPassword(auth,usernameEmail(n),p);await saveProfile(n.toLowerCase())}catch(e){status('Не удалось войти. Проверь логин и пароль.')}};
 $('password').addEventListener('keydown',e=>{if(e.key==='Enter')$('signIn').click()});
-onAuthStateChanged(auth,async user=>{currentUser=user;if(!user){cleanup();$('appView').classList.add('hidden');$('authView').classList.remove('hidden');return} $('authView').classList.add('hidden');$('appView').classList.remove('hidden');await saveProfile(user.email?.split('@')[0]);await loadMe();listenChats();});
+onAuthStateChanged(auth,user=>{
+ currentUser=user;
+ if(!user){cleanup();$('appView').classList.add('hidden');$('authView').classList.remove('hidden');return}
+ // Show the app immediately. Profile writes must never block the whole interface.
+ $('authView').classList.add('hidden');$('appView').classList.remove('hidden');
+ listenChats();
+ (async()=>{
+  try{await saveProfile(user.email?.split('@')[0])}
+  catch(e){console.warn('TuhoChat profile sync failed:',e);toast('Не удалось синхронизировать профиль: '+(e.message||e),true)}
+  try{await loadMe()}
+  catch(e){console.error('TuhoChat profile loading failed:',e);$('myName').textContent='Мой профиль';$('myLogin').textContent='Профиль временно недоступен';toast('Не удалось загрузить профиль. Проверь подключение.',true)}
+ })();
+});
 async function loadMe(){const s=await getDoc(doc(db,'publicProfiles',currentUser.uid));currentProfile=s.data()||{};const shownName=currentProfile.displayName||currentProfile.username||'Пользователь';$('myName').textContent=shownName;$('myLogin').textContent='@'+(currentProfile.username||currentUser.email.split('@')[0]);avatar($('myAvatar'),currentProfile);avatar($('topAvatar'),currentProfile);$('topUserName').textContent=shownName}
 async function setPresence(online){if(currentUser)try{await setDoc(doc(db,'publicProfiles',currentUser.uid),{isOnline:online,lastSeen:serverTimestamp()},{merge:true})}catch{}}
 window.addEventListener('pagehide',()=>{if(currentUser)setPresence(false)});
