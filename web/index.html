@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#14213d"><meta name="description" content="TuhoChat — общение без границ">
+<meta name="theme-color" content="#0077ff"><meta name="description" content="TuhoChat — общение без границ"><meta name="application-name" content="TuhoChat"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="TuhoChat"><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="./icon.svg">
 <title>TuhoChat</title>
 <style>
 :root{--navy:#14213d;--orange:#fca311;--bg:#f3f5fa;--ink:#222c40;--muted:#8490a4;--line:#e8ecf3;--white:#fff;--shadow:0 12px 35px #14213d12}
@@ -472,7 +472,7 @@ body.tuho-dark .notify-toggle.enabled{background:#183c5d!important;color:#8fc7ff
 .messages .bubble img{cursor:zoom-in;transition:transform .18s}
 .messages .bubble img:hover{transform:scale(1.015)}
 
-</style>
+\n/* Installable app experience */\n.install-app-btn{font-weight:700!important;border:1px solid #dce7f5!important;color:#0077ff!important;background:#eef6ff!important;padding:8px 12px!important;white-space:nowrap}.install-app-btn:hover{background:#dfeeff!important}\n@media(max-width:720px){.install-app-btn{font-size:11px!important;padding:7px 9px!important}}\n</style>
 </head>
 <body>
 <div id="authView" class="shell"><section class="auth">
@@ -485,7 +485,7 @@ body.tuho-dark .notify-toggle.enabled{background:#183c5d!important;color:#8fc7ff
 <div id="authStatus" class="status"></div><p class="muted" style="font-size:12px">Без SMS и подтверждения почты.</p>
 </section></div>
 <div id="appView" class="app hidden">
-<header class="topbar"><div class="topbrand"><span class="topbrand-mark">т</span><span class="topbrand-copy"><span class="topbrand-name">TuhoChat</span><span class="topbrand-slogan">Жизнь ворам</span></span></div><div class="topbar-search"><button id="topFindBtn" type="button">⌕ <span>Поиск людей и диалогов</span></button></div><div class="topbar-right"><button id="topProfileBtn" type="button" title="Мой профиль"><span id="topUserName">Моя страница</span><img id="topAvatar" class="avatar" alt=""></button></div></header>
+<header class="topbar"><div class="topbrand"><span class="topbrand-mark">т</span><span class="topbrand-copy"><span class="topbrand-name">TuhoChat</span><span class="topbrand-slogan">Жизнь ворам</span></span></div><div class="topbar-search"><button id="topFindBtn" type="button">⌕ <span>Поиск людей и диалогов</span></button></div><div class="topbar-right"><button id="installAppBtn" class="btn secondary install-app-btn hidden" type="button">＋ Установить</button><button id="topProfileBtn" type="button" title="Мой профиль"><span id="topUserName">Моя страница</span><img id="topAvatar" class="avatar" alt=""></button></div></header>
 <aside class="sidebar">
 <div class="side-head"><div class="brandline">ТУХОЧАТ</div><small>Общение без границ</small></div>
 <div class="me"><img id="myAvatar" class="avatar" alt=""><div class="me-info"><b id="myName">Профиль</b><small id="myLogin"></small></div><button id="profileBtn" class="btn secondary" title="Профиль">⚙</button><button id="notifyToggle" class="btn secondary notify-toggle" type="button" title="Включить уведомления" aria-label="Включить уведомления">🔔</button><button id="themeToggle" class="btn secondary theme-toggle" type="button" title="Переключить тему" aria-label="Переключить тему">🌙</button></div>
@@ -709,4 +709,18 @@ document.addEventListener('click',e=>{const image=e.target.closest('.bubble img'
   }
  });
 })();</script>
+
+<script>
+/* TuhoChat PWA: install prompt and offline shell */
+(()=>{
+ let installPrompt=null;const btn=document.getElementById('installAppBtn');
+ const standalone=()=>window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true;
+ const hide=()=>{if(btn)btn.classList.add('hidden')};
+ if(standalone())hide();
+ window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();installPrompt=event;if(btn){btn.classList.remove('hidden');btn.textContent='＋ Установить приложение'}});
+ btn?.addEventListener('click',async()=>{if(!installPrompt)return;installPrompt.prompt();const choice=await installPrompt.userChoice;installPrompt=null;hide();if(choice?.outcome==='accepted')btn.textContent='✓ Устанавливается'});
+ window.addEventListener('appinstalled',()=>{installPrompt=null;hide()});
+ if('serviceWorker'in navigator&&/^https?:$/.test(location.protocol))window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(err=>console.warn('TuhoChat offline shell unavailable',err)));
+})();
+</script>
 </body></html>
