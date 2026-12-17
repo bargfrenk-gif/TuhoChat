@@ -3,6 +3,8 @@
     <application
         android:allowBackup="true"
         android:label="ТУХОЧАТ"
+        android:icon="@drawable/ic_tuhochat"
+android:roundIcon="@drawable/ic_tuhochat"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:supportsRtl="true">
 
