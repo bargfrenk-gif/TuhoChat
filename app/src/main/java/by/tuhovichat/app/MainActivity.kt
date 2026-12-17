@@ -5,8 +5,12 @@ import android.app.Activity
 import android.os.Bundle
 import android.graphics.Color
 import android.view.Gravity
+import android.view.ViewGroup
 import android.widget.*
 import android.text.InputType
+import android.content.Intent
+import android.net.Uri
+import com.bumptech.glide.Glide
 import com.google.firebase.FirebaseException
 import com.google.firebase.auth.*
 import com.google.firebase.firestore.*
@@ -18,9 +22,16 @@ class MainActivity : Activity() {
     private val db by lazy { FirebaseFirestore.getInstance() }
 
     private lateinit var root: LinearLayout
+
     private var verificationId: String? = null
     private var chatListener: ListenerRegistration? = null
     private var messagesListener: ListenerRegistration? = null
+
+    private var photoTarget: String? = null
+    private var pendingChatId: String? = null
+    private var profileImageView: ImageView? = null
+
+    private val PICK_IMAGE_REQUEST = 1001
 
     private val navy = Color.rgb(20, 33, 61)
     private val orange = Color.rgb(252, 163, 17)
@@ -37,6 +48,7 @@ class MainActivity : Activity() {
         messagesListener?.remove()
 
         val scroll = ScrollView(this)
+
         root = LinearLayout(this)
         root.orientation = LinearLayout.VERTICAL
         root.setPadding(24, 24, 24, 24)
@@ -51,6 +63,7 @@ class MainActivity : Activity() {
         heading.setTextColor(navy)
         heading.gravity = Gravity.CENTER
         heading.setPadding(0, 15, 0, 25)
+
         root.addView(heading)
     }
 
@@ -159,7 +172,10 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun login(credential: PhoneAuthCredential, status: TextView) {
+    private fun login(
+        credential: PhoneAuthCredential,
+        status: TextView
+    ) {
         auth.signInWithCredential(credential)
             .addOnCompleteListener { task ->
                 if (task.isSuccessful) saveProfile()
@@ -199,17 +215,54 @@ class MainActivity : Activity() {
                     .addOnFailureListener { showHome() }
             }
             .addOnFailureListener {
-                Toast.makeText(this, "Ошибка профиля: ${it.message}", Toast.LENGTH_LONG).show()
+                Toast.makeText(
+                    this,
+                    "Ошибка профиля: ${it.message}",
+                    Toast.LENGTH_LONG
+                ).show()
                 showHome()
             }
     }
 
     private fun showHome() {
         val user = auth.currentUser ?: return
+
         setupScreen("ТУХОЧАТ")
 
         addText("Мой профиль", 21f)
         addText("Номер: ${user.phoneNumber ?: "Не указан"}")
+
+        val profileImage = ImageView(this)
+        profileImageView = profileImage
+
+        profileImage.layoutParams = LinearLayout.LayoutParams(
+            170,
+            170
+        ).apply {
+            gravity = Gravity.CENTER
+            bottomMargin = 12
+        }
+
+        profileImage.scaleType = ImageView.ScaleType.CENTER_CROP
+        profileImage.setBackgroundColor(Color.LTGRAY)
+        profileImage.contentDescription = "Фотография профиля"
+
+        root.addView(profileImage)
+
+        db.collection("publicProfiles").document(user.uid)
+            .get()
+            .addOnSuccessListener { doc ->
+                val photoUrl = doc.getString("photoUrl")
+                if (!photoUrl.isNullOrBlank()) {
+                    Glide.with(this)
+                        .load(photoUrl)
+                        .into(profileImage)
+                }
+            }
+
+        addButton("Выбрать фото профиля") {
+            selectPhoto("avatar")
+        }
 
         val nameInput = addInput("Твоё имя")
 
@@ -223,7 +276,11 @@ class MainActivity : Activity() {
             val name = nameInput.text.toString().trim()
 
             if (name.length < 2 || name.length > 30) {
-                Toast.makeText(this, "Имя должно содержать от 2 до 30 символов", Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    this,
+                    "Имя должно содержать от 2 до 30 символов",
+                    Toast.LENGTH_SHORT
+                ).show()
                 return@addButton
             }
 
@@ -237,10 +294,18 @@ class MainActivity : Activity() {
                     SetOptions.merge()
                 )
                 .addOnSuccessListener {
-                    Toast.makeText(this, "Имя сохранено!", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(
+                        this,
+                        "Имя сохранено!",
+                        Toast.LENGTH_SHORT
+                    ).show()
                 }
                 .addOnFailureListener {
-                    Toast.makeText(this, "Ошибка: ${it.message}", Toast.LENGTH_LONG).show()
+                    Toast.makeText(
+                        this,
+                        "Ошибка: ${it.message}",
+                        Toast.LENGTH_LONG
+                    ).show()
                 }
         }
 
@@ -248,11 +313,18 @@ class MainActivity : Activity() {
         addText(user.uid)
 
         addButton("Скопировать мой ID") {
-            val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            val clipboard =
+                getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+
             clipboard.setPrimaryClip(
                 android.content.ClipData.newPlainText("UID", user.uid)
             )
-            Toast.makeText(this, "ID скопирован", Toast.LENGTH_SHORT).show()
+
+            Toast.makeText(
+                this,
+                "ID скопирован",
+                Toast.LENGTH_SHORT
+            ).show()
         }
 
         addButton("Найти пользователей") {
@@ -270,7 +342,11 @@ class MainActivity : Activity() {
             .addSnapshotListener { snapshot, error ->
 
                 if (error != null) {
-                    Toast.makeText(this, "Ошибка чатов: ${error.message}", Toast.LENGTH_LONG).show()
+                    Toast.makeText(
+                        this,
+                        "Ошибка чатов: ${error.message}",
+                        Toast.LENGTH_LONG
+                    ).show()
                     return@addSnapshotListener
                 }
 
@@ -286,22 +362,27 @@ class MainActivity : Activity() {
                 }
 
                 documents.forEach { document ->
-                    val participants = document.get("participants") as? List<*>
-                        ?: emptyList<Any>()
+                    val participants =
+                        document.get("participants") as? List<*> ?: emptyList<Any>()
 
-                    val other = participants.filterIsInstance<String>()
+                    val other = participants
+                        .filterIsInstance<String>()
                         .firstOrNull { it != user.uid } ?: ""
 
-                    db.collection("publicProfiles").document(other)
+                    db.collection("publicProfiles")
+                        .document(other)
                         .get()
                         .addOnSuccessListener { profile ->
-                            val name = profile.getString("displayName") ?: "Пользователь"
+                            val name =
+                                profile.getString("displayName") ?: "Пользователь"
 
                             val button = Button(this)
                             button.text = name
+
                             button.setOnClickListener {
                                 openChat(document.id, other)
                             }
+
                             chatList.addView(button)
                         }
                 }
@@ -311,6 +392,134 @@ class MainActivity : Activity() {
             auth.signOut()
             showLogin()
         }
+    }
+
+    private fun selectPhoto(target: String, chatId: String? = null) {
+        photoTarget = target
+        pendingChatId = chatId
+
+        val intent = Intent(Intent.ACTION_GET_CONTENT)
+        intent.type = "image/*"
+
+        try {
+            startActivityForResult(
+                Intent.createChooser(intent, "Выбери фотографию"),
+                PICK_IMAGE_REQUEST
+            )
+        } catch (e: Exception) {
+            Toast.makeText(
+                this,
+                "Не удалось открыть галерею",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+
+    @Deprecated("Используется для совместимости с обычной Activity")
+    override fun onActivityResult(
+        requestCode: Int,
+        resultCode: Int,
+        data: Intent?
+    ) {
+        super.onActivityResult(requestCode, resultCode, data)
+
+        if (requestCode != PICK_IMAGE_REQUEST || resultCode != RESULT_OK) {
+            return
+        }
+
+        val uri: Uri = data?.data ?: return
+        val target = photoTarget
+
+        if (target == null) return
+
+        Toast.makeText(
+            this,
+            "Загружаем фотографию...",
+            Toast.LENGTH_SHORT
+        ).show()
+
+        CloudinaryUploader.upload(this, uri) { imageUrl, error ->
+
+            if (error != null || imageUrl.isNullOrBlank()) {
+                Toast.makeText(
+                    this,
+                    "Ошибка загрузки: ${error ?: "Неизвестная ошибка"}",
+                    Toast.LENGTH_LONG
+                ).show()
+                return@upload
+            }
+
+            if (target == "avatar") {
+                saveAvatar(imageUrl)
+            } else if (target == "chat") {
+                val chatId = pendingChatId
+
+                if (chatId != null) {
+                    sendChatImage(chatId, imageUrl)
+                }
+            }
+        }
+    }
+
+    private fun saveAvatar(imageUrl: String) {
+        val user = auth.currentUser ?: return
+
+        db.collection("publicProfiles")
+            .document(user.uid)
+            .set(
+                mapOf("photoUrl" to imageUrl),
+                SetOptions.merge()
+            )
+            .addOnSuccessListener {
+                profileImageView?.let { image ->
+                    Glide.with(this)
+                        .load(imageUrl)
+                        .into(image)
+                }
+
+                Toast.makeText(
+                    this,
+                    "Фотография профиля сохранена!",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+            .addOnFailureListener {
+                Toast.makeText(
+                    this,
+                    "Ошибка сохранения: ${it.message}",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+    }
+
+    private fun sendChatImage(chatId: String, imageUrl: String) {
+        val user = auth.currentUser ?: return
+
+        val message = hashMapOf<String, Any>(
+            "senderId" to user.uid,
+            "text" to "",
+            "imageUrl" to imageUrl,
+            "createdAt" to FieldValue.serverTimestamp()
+        )
+
+        db.collection("chats")
+            .document(chatId)
+            .collection("messages")
+            .add(message)
+            .addOnSuccessListener {
+                Toast.makeText(
+                    this,
+                    "Фотография отправлена!",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+            .addOnFailureListener {
+                Toast.makeText(
+                    this,
+                    "Ошибка отправки: ${it.message}",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
     }
 
     private fun showSearch() {
@@ -359,13 +568,16 @@ class MainActivity : Activity() {
 
                         found.forEach { profile ->
                             val uid = profile.id
-                            val name = profile.getString("displayName") ?: "Пользователь"
+                            val name =
+                                profile.getString("displayName") ?: "Пользователь"
 
                             val button = Button(this)
                             button.text = "$name\nОткрыть переписку"
+
                             button.setOnClickListener {
                                 createChat(uid)
                             }
+
                             results.addView(button)
                         }
                     }
@@ -399,7 +611,11 @@ class MainActivity : Activity() {
                 openChat(chatId, otherUid)
             }
             .addOnFailureListener {
-                Toast.makeText(this, "Ошибка создания чата: ${it.message}", Toast.LENGTH_LONG).show()
+                Toast.makeText(
+                    this,
+                    "Ошибка создания чата: ${it.message}",
+                    Toast.LENGTH_LONG
+                ).show()
             }
     }
 
@@ -412,10 +628,12 @@ class MainActivity : Activity() {
         name.setTextColor(navy)
         root.addView(name)
 
-        db.collection("publicProfiles").document(otherUid)
+        db.collection("publicProfiles")
+            .document(otherUid)
             .get()
             .addOnSuccessListener {
-                name.text = "Собеседник: ${it.getString("displayName") ?: "Пользователь"}"
+                name.text =
+                    "Собеседник: ${it.getString("displayName") ?: "Пользователь"}"
             }
 
         val messages = LinearLayout(this)
@@ -423,6 +641,10 @@ class MainActivity : Activity() {
         root.addView(messages)
 
         val input = addInput("Написать сообщение...")
+
+        addButton("Отправить фото") {
+            selectPhoto("chat", chatId)
+        }
 
         addButton("Отправить") {
             val text = input.text.toString().trim()
@@ -436,12 +658,19 @@ class MainActivity : Activity() {
                 "createdAt" to FieldValue.serverTimestamp()
             )
 
-            db.collection("chats").document(chatId)
+            db.collection("chats")
+                .document(chatId)
                 .collection("messages")
                 .add(message)
-                .addOnSuccessListener { input.text.clear() }
+                .addOnSuccessListener {
+                    input.text.clear()
+                }
                 .addOnFailureListener {
-                    Toast.makeText(this, "Ошибка отправки: ${it.message}", Toast.LENGTH_LONG).show()
+                    Toast.makeText(
+                        this,
+                        "Ошибка отправки: ${it.message}",
+                        Toast.LENGTH_LONG
+                    ).show()
                 }
         }
 
@@ -456,7 +685,11 @@ class MainActivity : Activity() {
             .addSnapshotListener { snapshot, error ->
 
                 if (error != null) {
-                    Toast.makeText(this, "Ошибка сообщений: ${error.message}", Toast.LENGTH_LONG).show()
+                    Toast.makeText(
+                        this,
+                        "Ошибка сообщений: ${error.message}",
+                        Toast.LENGTH_LONG
+                    ).show()
                     return@addSnapshotListener
                 }
 
@@ -465,15 +698,41 @@ class MainActivity : Activity() {
                 snapshot?.documents?.forEach { document ->
                     val sender = document.getString("senderId") ?: ""
                     val text = document.getString("text") ?: ""
+                    val imageUrl = document.getString("imageUrl")
 
-                    val line = TextView(this)
-                    line.text = if (sender == auth.currentUser?.uid) "Я: $text"
-                    else "Собеседник: $text"
+                    if (text.isNotBlank()) {
+                        val line = TextView(this)
 
-                    line.textSize = 16f
-                    line.setTextColor(Color.BLACK)
-                    line.setPadding(8, 12, 8, 12)
-                    messages.addView(line)
+                        line.text =
+                            if (sender == auth.currentUser?.uid) "Я: $text"
+                            else "Собеседник: $text"
+
+                        line.textSize = 16f
+                        line.setTextColor(Color.BLACK)
+                        line.setPadding(8, 12, 8, 12)
+
+                        messages.addView(line)
+                    }
+
+                    if (!imageUrl.isNullOrBlank()) {
+                        val image = ImageView(this)
+
+                        image.layoutParams = LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            230
+                        ).apply {
+                            setMargins(4, 8, 4, 12)
+                        }
+
+                        image.scaleType = ImageView.ScaleType.CENTER_INSIDE
+                        image.setBackgroundColor(Color.LTGRAY)
+
+                        Glide.with(this)
+                            .load(imageUrl)
+                            .into(image)
+
+                        messages.addView(image)
+                    }
                 }
             }
     }
