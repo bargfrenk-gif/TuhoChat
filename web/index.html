@@ -1048,18 +1048,43 @@ function notifyIncomingMessage(message,chatId){
  if('serviceWorker'in navigator){navigator.serviceWorker.getRegistration('./').then(reg=>{if(reg&&reg.showNotification)return reg.showNotification('TuhoChat · '+sender,options);throw Error('Service Worker не готов')}).catch(e=>{console.warn('Service Worker notification failed:',e);try{new Notification('TuhoChat · '+sender,options)}catch(err){console.warn('Notification fallback failed:',err)}});return}
  try{new Notification('TuhoChat · '+sender,options)}catch(e){console.warn('Notification failed:',e)}
 }
+function syncNotificationButton(){
+ const enabled=localStorage.getItem('tuhochat-notifications')==='on';
+ const button=$('notifyToggle');
+ if(button){
+  button.classList.toggle('enabled',enabled);
+  button.textContent=enabled?'🔔':'🔕';
+  button.title=enabled?'Отключить уведомления':'Включить уведомления';
+  button.setAttribute('aria-pressed',String(enabled));
+ }
+}
 async function toggleNotifications(){
- if(!('Notification'in window)){toast('Этот браузер не поддерживает уведомления',true);return}
+ const enabled=localStorage.getItem('tuhochat-notifications')==='on';
+ if(enabled){
+  localStorage.setItem('tuhochat-notifications','off');
+  syncNotificationButton();
+  toast('Уведомления отключены');
+  return;
+ }
+ if(!('Notification'in window)){toast('Этот браузер не поддерживает уведомления. Открой сайт в Chrome.',true);return}
  if(Notification.permission==='denied'){toast('Разреши уведомления для сайта в настройках браузера',true);return}
  try{
   const permission=Notification.permission==='granted'?'granted':await Notification.requestPermission();
-  if(permission!=='granted'){localStorage.setItem('tuhochat-notifications','off');toast('Разрешение на уведомления не выдано',true);return}
-  if('serviceWorker'in navigator){await navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'});await navigator.serviceWorker.ready}
-  localStorage.setItem('tuhochat-notifications','on');$('notifyToggle').classList.add('enabled');$('notifyToggle').textContent='🔔';$('notifyToggle').title='Уведомления включены';toast('Уведомления включены, пока TuhoChat открыт');
- }catch(e){localStorage.setItem('tuhochat-notifications','off');toast('Не удалось включить уведомления: '+(e.message||e),true)}
+  if(permission!=='granted'){localStorage.setItem('tuhochat-notifications','off');syncNotificationButton();toast('Разрешение на уведомления не выдано',true);return}
+  if(!('serviceWorker'in navigator))throw Error('Браузер не поддерживает фоновые уведомления');
+  await navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'});
+  await navigator.serviceWorker.ready;
+  localStorage.setItem('tuhochat-notifications','on');
+  syncNotificationButton();
+  toast('Уведомления включены, пока TuhoChat открыт');
+ }catch(e){
+  localStorage.setItem('tuhochat-notifications','off');
+  syncNotificationButton();
+  toast('Не удалось включить уведомления: '+(e.message||e),true);
+ }
 }
 $('notifyToggle').onclick=toggleNotifications;
-if(localStorage.getItem('tuhochat-notifications')==='on'){$('notifyToggle').classList.add('enabled');$('notifyToggle').title='Уведомления включены'}
+syncNotificationButton();
 document.addEventListener('click',e=>{
  const image=e.target.closest('.messages .bubble img');
  if(!image)return;
