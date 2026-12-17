@@ -631,6 +631,16 @@ body.tuho-dark .saved-message{background:#1c2d40;border-color:#30465e}
 #messages.wallpaper-night .msg-meta{color:#aebbd0}
 #messages.wallpaper-night .react-btn,#messages.wallpaper-night .reaction{background:#344258;color:#f4f7fb;border-color:#45546a}
 @media(max-width:720px){.chat-tools-bar{padding:7px 10px;gap:5px}.chat-tools-bar button{padding:7px 8px;font-size:11px}.wallpaper-grid{gap:6px}.wallpaper-swatch{height:48px}}
+#messages.wallpaper-blue{background:linear-gradient(145deg,#f0f7ff,#dcecff)}
+#messages.wallpaper-sunset{background:linear-gradient(145deg,#fff2e8,#ffe0d5)}
+#messages.wallpaper-mint{background:linear-gradient(145deg,#effbf5,#d9f5e7)}
+#messages.wallpaper-lavender{background:linear-gradient(145deg,#f6f1ff,#e9e0ff)}
+#messages.wallpaper-night{background:linear-gradient(145deg,#202b3d,#172235)}
+#messages.wallpaper-blue .bubble,#messages.wallpaper-sunset .bubble,#messages.wallpaper-mint .bubble,#messages.wallpaper-lavender .bubble{box-shadow:0 2px 8px #24364a12}
+.wallpaper-modal{width:min(440px,calc(100vw - 28px));max-height:85dvh;overflow:auto;background:var(--card,#fff);color:var(--text,#20242a);border-radius:18px;padding:20px;box-shadow:0 18px 60px #0004}
+.wallpaper-modal h3{margin:0 0 5px;font-size:19px}.wallpaper-modal p{margin:0;color:var(--muted,#77808c);font-size:13px}
+.wallpaper-modal .wallpaper-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+
 
 </style>
 </head>
@@ -736,7 +746,7 @@ async function viewOtherProfile(){if(activeChatData?.isGroup||activeChatData?.ty
 async function markChatRead(chatId){try{await updateDoc(doc(db,'chats',chatId),{['readBy.'+currentUser.uid]:serverTimestamp()})}catch(e){console.warn('Не удалось отметить чат прочитанным',e)}}
 async function updateChatPreview(chatId,preview){try{await updateDoc(doc(db,'chats',chatId),{lastMessage:preview,lastMessageAt:serverTimestamp(),lastSenderId:currentUser.uid})}catch(e){console.warn('Не удалось обновить превью чата',e)}}
 function openChat(id,other,p,chatInfo=null){stopListeners();if(activeChat!==id)clearReply();messageSearchTerm='';activeChat=id;try{$('messageInput').value=localStorage.getItem('tuhochat-draft-'+id)||''}catch{$('messageInput').value=''}activeOther=other;activeChatData=chatInfo||{type:'direct',participants:[currentUser.uid,other]};ensureChatTools();if($('chatSearchInput'))$('chatSearchInput').value='';if($('chatSearchPanel'))$('chatSearchPanel').classList.remove('show');$('appView').classList.add('mobile-chat');$('emptyState').classList.add('hidden');$('chatView').classList.remove('hidden');const group=activeChatData?.isGroup||activeChatData?.type==='group';$('chatName').textContent=group?(activeChatData.groupName||activeChatData.name||'Новая беседа'):(p.displayName||p.username||'Пользователь');if(group){$('chatAvatar').removeAttribute('src');$('chatAvatar').classList.add('group-avatar');$('chatAvatar').textContent='👥';$('chatPresence').textContent=(activeChatData.memberCount||activeChatData.participants?.length||2)+' участников';}else{$('chatAvatar').classList.remove('group-avatar');$('chatAvatar').textContent='';avatar($('chatAvatar'),p);$('chatPresence').textContent=p.isOnline?'🟢 В сети':'⚪ Был недавно';}$('chatAvatar').onclick=viewOtherProfile;$('chatName').onclick=viewOtherProfile;$('chatProfileBtn').onclick=viewOtherProfile;$('messages').innerHTML='';if($('messageStatus'))$('messageStatus').textContent='Подключаемся к истории сообщений…';markChatRead(id);renderChatList();
-/* Wallpaper picker was incomplete; keep chat initialization independent. */
+applyChatWallpaper(id);
 if(!group)unsubs.push(onSnapshot(doc(db,'publicProfiles',other),s=>{const v=s.data()||{};$('chatName').textContent=v.displayName||v.username||'Пользователь';$('chatPresence').textContent=v.isOnline?'🟢 В сети':'⚪ Был недавно';avatar($('chatAvatar'),v)}));
 unsubs.push(onSnapshot(doc(db,'chats',id),s=>{const data=s.data()||{},uid=data.typingUid;if(data.type==='group'||(data.participants||[]).length>2){activeChatData={...activeChatData,...data,isGroup:true};$('chatName').textContent=data.name||'Новая беседа';$('chatPresence').textContent=(data.participants||[]).length+' участников';}else if(activeChatData)activeChatData={...activeChatData,...data};$('typing').textContent=uid&&uid!==currentUser.uid?'✍️ Печатает...':''}));
 let firstMessageSnapshot=true;$('messages').innerHTML='<div class="empty" style="margin:auto;text-align:center">Загружаем сообщения…</div>';try{unsubs.push(onSnapshot(collection(db,'chats',id,'messages'),snap=>{if(activeChat!==id)return;try{const sorted=[...snap.docs].sort((a,b)=>{const av=a.data().createdAt?.toMillis?.()??a.data().createdAt?.seconds*1000??0,bv=b.data().createdAt?.toMillis?.()??b.data().createdAt?.seconds*1000??0;return av-bv});if($('messageStatus'))$('messageStatus').textContent='Firestore подключён · получено записей: '+snap.size;renderMessages(id,sorted);if(!sorted.length)$('messages').innerHTML='<div class="empty" style="margin:auto;text-align:center">Пока нет сообщений. Напиши первым 👋</div>';else{const first=$('messages').querySelector('.msg-row');if(!first)$('messages').innerHTML='<div class="empty" style="margin:auto;text-align:center;color:#c33">Firestore получил '+snap.size+' сообщений, но интерфейс не создал пузыри. Обнови страницу и сообщи этот текст.</div>';}if(!firstMessageSnapshot)snap.docChanges().filter(c=>c.type==='added').forEach(c=>notifyIncomingMessage(c.doc.data(),id));firstMessageSnapshot=false;markChatRead(id)}catch(e){console.error('TuhoChat render callback failed:',e);$('messages').innerHTML='<div class="empty" style="margin:auto;text-align:center;color:#c33">Ошибка отображения сообщений: '+safe(e?.message||e)+'</div>';}},err=>{console.error('TuhoChat messages listener failed:',err);if(activeChat===id){if($('messageStatus'))$('messageStatus').textContent='Ошибка Firestore: '+(err.code||err.message||'неизвестно');$('messages').innerHTML='<div class="empty" style="margin:auto;text-align:center;color:#c33">Не удалось загрузить сообщения.<br><small>'+safe(err.code||err.message||'Ошибка Firestore')+'</small><br><button class="btn secondary" id="retryMessages" style="margin-top:12px">Повторить</button></div>';const retry=$('retryMessages');if(retry)retry.onclick=()=>openChat(id,other,p,chatInfo)}}))}catch(err){console.error('TuhoChat messages listener setup failed:',err);if($('messageStatus'))$('messageStatus').textContent='Ошибка запуска слушателя: '+(err.code||err.message||err);$('messages').innerHTML='<div class="empty" style="margin:auto;text-align:center;color:#c33">Ошибка подключения к сообщениям: '+safe(err.code||err.message||'Firestore')+'</div>'}
@@ -836,14 +846,40 @@ $('profileBtn').onclick=async()=>{const p=(await getDoc(doc(db,'publicProfiles',
 $('logout').onclick=async()=>{await setPresence(false);await signOut(auth)};$('backBtn').onclick=()=>{stopListeners();activeChat=null;$('chatView').classList.add('hidden');$('emptyState').classList.remove('hidden');renderChatList()};
 $('backBtn').onclick=()=>{stopListeners();activeChat=null;activeOther=null;$('appView').classList.remove('mobile-chat');$('chatView').classList.add('hidden');$('emptyState').classList.remove('hidden');renderChatList()};
 
+
+/* Per-chat wallpaper picker */
+const chatWallpapers=[['default','Стандартный',''],['blue','Голубой','wallpaper-blue'],['sunset','Закат','wallpaper-sunset'],['mint','Мята','wallpaper-mint'],['lavender','Лаванда','wallpaper-lavender'],['night','Ночной','wallpaper-night']];
+function wallpaperKey(id){return 'tuhochat-wallpaper-'+id}
+function applyChatWallpaper(id){
+ const area=$('messages');if(!area)return;
+ area.classList.remove(...chatWallpapers.map(x=>x[2]).filter(Boolean));
+ let choice='default';try{choice=localStorage.getItem(wallpaperKey(id))||'default'}catch{}
+ const item=chatWallpapers.find(x=>x[0]===choice)||chatWallpapers[0];
+ if(item[2])area.classList.add(item[2]);
+}
+function openChatWallpaper(){
+ if(!activeChat)return;
+ const selected=(()=>{try{return localStorage.getItem(wallpaperKey(activeChat))||'default'}catch{return 'default'}})();
+ $('modalRoot').innerHTML='<div class="modal-back" id="wallpaperBackdrop"><section class="wallpaper-modal" role="dialog" aria-modal="true" aria-label="Оформление чата"><h3>🎨 Оформление чата</h3><p>Фон сохраняется отдельно для этой переписки.</p><div class="wallpaper-grid">'+chatWallpapers.map(([id,name,cls])=>'<button type="button" class="wallpaper-choice '+(id===selected?'selected':'')+'" data-wallpaper="'+id+'"><span class="wallpaper-swatch '+cls+'"></span><span>'+name+'</span>'+(id===selected?'<span class="wallpaper-check">✓</span>':'')+'</button>').join('')+'</div><button type="button" class="btn secondary full" id="closeWallpaper" style="margin-top:14px">Закрыть</button></section></div>';
+ const close=()=>$('modalRoot').innerHTML='';
+ $('closeWallpaper').onclick=close;
+ $('wallpaperBackdrop').onclick=e=>{if(e.target.id==='wallpaperBackdrop')close()};
+ $('wallpaperBackdrop').querySelectorAll('[data-wallpaper]').forEach(btn=>btn.onclick=()=>{
+  const choice=btn.dataset.wallpaper;
+  try{localStorage.setItem(wallpaperKey(activeChat),choice)}catch{toast('Не удалось сохранить оформление',true);return}
+  applyChatWallpaper(activeChat);openChatWallpaper();
+ });
+}
+
 /* Conversation tools: in-chat search, forwarding, and reliable navigation */
 let messageSearchTerm='';
 function ensureChatTools(){
  const view=$('chatView');if(!view||view.querySelector('.chat-tools-bar'))return;
  const head=view.querySelector('.chat-head');
- head.insertAdjacentHTML('afterend','<div class="chat-tools-bar"><button id="toggleChatSearch" type="button">⌕ Поиск в переписке</button><button id="jumpLatest" type="button">↓ К последним</button><button id="openSavedMessages" type="button">★ Избранное</button></div><div id="chatSearchPanel" class="chat-search"><input id="chatSearchInput" class="field" placeholder="Найти сообщение…"><span id="chatSearchCount" class="chat-search-count"></span><button id="closeChatSearch" type="button">Закрыть</button></div>');
+ head.insertAdjacentHTML('afterend','<div class="chat-tools-bar"><button id="toggleChatSearch" type="button">⌕ Поиск в переписке</button><button id="openChatWallpaper" type="button">🎨 Оформление</button><button id="jumpLatest" type="button">↓ К последним</button><button id="openSavedMessages" type="button">★ Избранное</button></div><div id="chatSearchPanel" class="chat-search"><input id="chatSearchInput" class="field" placeholder="Найти сообщение…"><span id="chatSearchCount" class="chat-search-count"></span><button id="closeChatSearch" type="button">Закрыть</button></div>');
  const scroll=document.createElement('button');scroll.className='scroll-latest';scroll.id='scrollLatest';scroll.type='button';scroll.textContent='↓';scroll.title='К последним сообщениям';view.append(scroll);
  $('toggleChatSearch').onclick=()=>{$('chatSearchPanel').classList.toggle('show');if($('chatSearchPanel').classList.contains('show'))$('chatSearchInput').focus()};
+ $('openChatWallpaper').onclick=openChatWallpaper;
  $('openSavedMessages').onclick=openSavedMessages;
  /* Disabled until the wallpaper picker UI is implemented. */
  $('closeChatSearch').onclick=()=>{$('chatSearchPanel').classList.remove('show');$('chatSearchInput').value='';messageSearchTerm='';filterVisibleMessages()};
