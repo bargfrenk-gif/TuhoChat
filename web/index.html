@@ -740,6 +740,7 @@ applyChatWallpaper(id);
 if(!group)unsubs.push(onSnapshot(doc(db,'publicProfiles',other),s=>{const v=s.data()||{};$('chatName').textContent=v.displayName||v.username||'Пользователь';$('chatPresence').textContent=v.isOnline?'🟢 В сети':'⚪ Был недавно';avatar($('chatAvatar'),v)}));
 unsubs.push(onSnapshot(doc(db,'chats',id),s=>{const data=s.data()||{},uid=data.typingUid;if(data.type==='group'||(data.participants||[]).length>2){activeChatData={...activeChatData,...data,isGroup:true};$('chatName').textContent=data.name||'Новая беседа';$('chatPresence').textContent=(data.participants||[]).length+' участников';}else if(activeChatData)activeChatData={...activeChatData,...data};$('typing').textContent=uid&&uid!==currentUser.uid?'✍️ Печатает...':''}));
 let firstMessageSnapshot=true;$('messages').innerHTML='<div class="empty" style="margin:auto;text-align:center">Загружаем сообщения…</div>';try{unsubs.push(onSnapshot(collection(db,'chats',id,'messages'),snap=>{if(activeChat!==id)return;try{const sorted=[...snap.docs].sort((a,b)=>{const av=a.data().createdAt?.toMillis?.()??a.data().createdAt?.seconds*1000??0,bv=b.data().createdAt?.toMillis?.()??b.data().createdAt?.seconds*1000??0;return av-bv});if($('messageStatus'))$('messageStatus').textContent='Firestore подключён · получено записей: '+snap.size;renderMessages(id,sorted);if(!sorted.length)$('messages').innerHTML='<div class="empty" style="margin:auto;text-align:center">Пока нет сообщений. Напиши первым 👋</div>';else{const first=$('messages').querySelector('.msg-row');if(!first)$('messages').innerHTML='<div class="empty" style="margin:auto;text-align:center;color:#c33">Firestore получил '+snap.size+' сообщений, но интерфейс не создал пузыри. Обнови страницу и сообщи этот текст.</div>';}if(!firstMessageSnapshot)snap.docChanges().filter(c=>c.type==='added').forEach(c=>notifyIncomingMessage(c.doc.data(),id));firstMessageSnapshot=false;markChatRead(id)}catch(e){console.error('TuhoChat render callback failed:',e);$('messages').innerHTML='<div class="empty" style="margin:auto;text-align:center;color:#c33">Ошибка отображения сообщений: '+safe(e?.message||e)+'</div>';}},err=>{console.error('TuhoChat messages listener failed:',err);if(activeChat===id){if($('messageStatus'))$('messageStatus').textContent='Ошибка Firestore: '+(err.code||err.message||'неизвестно');$('messages').innerHTML='<div class="empty" style="margin:auto;text-align:center;color:#c33">Не удалось загрузить сообщения.<br><small>'+safe(err.code||err.message||'Ошибка Firestore')+'</small><br><button class="btn secondary" id="retryMessages" style="margin-top:12px">Повторить</button></div>';const retry=$('retryMessages');if(retry)retry.onclick=()=>openChat(id,other,p,chatInfo)}}))}catch(err){console.error('TuhoChat messages listener setup failed:',err);if($('messageStatus'))$('messageStatus').textContent='Ошибка запуска слушателя: '+(err.code||err.message||err);$('messages').innerHTML='<div class="empty" style="margin:auto;text-align:center;color:#c33">Ошибка подключения к сообщениям: '+safe(err.code||err.message||'Firestore')+'</div>'}
+if($('messageStatus'))$('messageStatus').textContent='Проверяем локальную историю…';
 (async()=>{
  const ref=collection(db,'chats',id,'messages');
  const sortedDocs=snap=>[...snap.docs].sort((a,b)=>{
@@ -747,33 +748,40 @@ let firstMessageSnapshot=true;$('messages').innerHTML='<div class="empty" style=
   const bv=b.data().createdAt?.toMillis?.()??b.data().createdAt?.seconds*1000??0;
   return av-bv;
  });
+ let cacheTimer;
  try{
-  const cached=await getDocsFromCache(ref);
+  const cached=await Promise.race([
+   getDocsFromCache(ref),
+   new Promise((_,reject)=>{cacheTimer=setTimeout(()=>reject(new Error('Локальный кэш не ответил за 3 секунды')),3000)})
+  ]);
   if(activeChat===id&&cached.size){
    if($('messageStatus'))$('messageStatus').textContent='Локальная история · записей: '+cached.size+' · проверяем сервер…';
    renderMessages(id,sortedDocs(cached));
-  }
+  }else if(activeChat===id&&$('messageStatus'))$('messageStatus').textContent='Локальный кэш пуст · проверяем сервер…';
  }catch(cacheError){
-  console.info('TuhoChat: локального кэша истории нет',cacheError?.code||cacheError?.message||cacheError);
- }
+  if(activeChat===id&&$('messageStatus'))$('messageStatus').textContent='Кэш недоступен: '+(cacheError?.message||cacheError)+' · проверяем сервер…';
+  console.info('TuhoChat cache diagnostic:',cacheError?.code||cacheError?.message||cacheError);
+ }finally{clearTimeout(cacheTimer)}
  if(activeChat!==id)return;
- if($('messageStatus'))$('messageStatus').textContent='Кэш проверен · запрашиваем сервер Firestore…';
+ if($('messageStatus'))$('messageStatus').textContent='Запрашиваем историю с сервера Firestore…';
  let timer;
  try{
-  const serverPromise=getDocsFromServer(ref);
-  const timeoutPromise=new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('Тайм-аут 12 секунд: сервер Firestore не ответил')),12000)});
-  const snap=await Promise.race([serverPromise,timeoutPromise]);
+  const serverPromise=getDocsFromServer(query(ref,orderBy('createdAt','desc'),limit(100)));
+  const snap=await Promise.race([
+   serverPromise,
+   new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('Сервер Firestore не ответил за 12 секунд')),12000)})
+  ]);
   if(activeChat!==id)return;
   const docs=sortedDocs(snap);
-  if($('messageStatus'))$('messageStatus').textContent='Сервер Firestore ответил · записей: '+snap.size;
+  if($('messageStatus'))$('messageStatus').textContent='Сервер ответил · загружено последних сообщений: '+snap.size;
   renderMessages(id,docs);
-  if(!docs.length)$('messages').innerHTML='<div class="empty" style="margin:auto;text-align:center">Пока нет сообщений. Напиши первым 👋</div>';
+  if(!docs.length)$('messages').innerHTML='<div class="empty" style="margin:auto;text-align:center">Сообщений с датой создания пока нет.</div>';
  }catch(e){
   if(activeChat===id){
    const reason=e?.code||e?.message||String(e);
-   if($('messageStatus'))$('messageStatus').textContent='Сервер истории недоступен: '+reason;
+   if($('messageStatus'))$('messageStatus').textContent='Ошибка загрузки истории: '+reason;
    console.error('TuhoChat server history diagnostic:',e);
-   if(!$('messages').querySelector('.msg-row'))$('messages').innerHTML='<div class="empty" style="margin:auto;text-align:center;color:#c33">Не удалось получить историю с сервера.<br><small>'+safe(reason)+'</small></div>';
+   if(!$('messages').querySelector('.msg-row'))$('messages').innerHTML='<div class="empty" style="margin:auto;text-align:center;color:#c33">Не удалось получить историю.<br><small>'+safe(reason)+'</small></div>';
   }
  }finally{clearTimeout(timer)}
 })();
