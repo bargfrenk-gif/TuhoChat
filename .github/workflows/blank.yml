@@ -1,36 +1,64 @@
-# This is a basic workflow to help you get started with Actions
-
-name: CI
-
-# Controls when the workflow will run
+name: TuhoChat checks
 on:
-  # Triggers the workflow on push or pull request events but only for the "main" branch
   push:
-    branches: [ "main" ]
+    branches: [main]
   pull_request:
-    branches: [ "main" ]
-
-  # Allows you to run this workflow manually from the Actions tab
+    branches: [main]
   workflow_dispatch:
 
-# A workflow run is made up of one or more jobs that can run sequentially or in parallel
 jobs:
-  # This workflow contains a single job called "build"
-  build:
-    # The type of runner that the job will run on
+  validate:
     runs-on: ubuntu-latest
-
-    # Steps represent a sequence of tasks that will be executed as part of the job
     steps:
-      # Checks-out your repository under $GITHUB_WORKSPACE, so your job can access it
-      - uses: actions/checkout@v4
-
-      # Runs a single command using the runners shell
-      - name: Run a one-line script
-        run: echo Hello, world!
-
-      # Runs a set of commands using the runners shell
-      - name: Run a multi-line script
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Validate HTML structure and required profile controls
         run: |
-          echo Add other actions to build,
-          echo test, and deploy your project.
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          import re, sys
+
+          html = Path("web/index.html").read_text(encoding="utf-8")
+          ids = re.findall(r'\\bid=["\\']([^"\\']+)["\\']', html)
+          duplicates = sorted({value for value in ids if ids.count(value) > 1})
+          styles_open = len(re.findall(r'<style\\b', html, re.I))
+          styles_close = len(re.findall(r'</style>', html, re.I))
+          scripts_open = len(re.findall(r'<script\\b', html, re.I))
+          scripts_close = len(re.findall(r'</script>', html, re.I))
+          if duplicates:
+              raise SystemExit(f"Duplicate HTML ids: {duplicates}")
+          if styles_open != styles_close:
+              raise SystemExit(f"Unbalanced style tags: {styles_open}/{styles_close}")
+          if scripts_open != scripts_close:
+              raise SystemExit(f"Unbalanced script tags: {scripts_open}/{scripts_close}")
+          for required in ("myAvatar", "myName", "profileBtn", "openPublicProfile"):
+              if required not in html:
+                  raise SystemExit(f"Missing profile control or handler: {required}")
+          print(f"HTML checks passed: {len(ids)} unique ids, {styles_open} styles, {scripts_open} scripts")
+          PY
+      - name: Check JavaScript syntax
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re, subprocess, tempfile
+
+          html = Path("web/index.html").read_text(encoding="utf-8")
+          scripts = re.findall(r'<script\\b([^>]*)>([\\s\\S]*?)</script>', html, re.I)
+          if not scripts:
+              raise SystemExit("No script blocks found")
+          for index, (attrs, code) in enumerate(scripts, 1):
+              module = bool(re.search(r'\\btype=["\\']module["\\']', attrs, re.I))
+              with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8") as file:
+                  file.write(code)
+                  file.flush()
+                  command = ["node", "--check", "--input-type=module"] if module else ["node", "--check", file.name]
+                  source = None
+                  if module:
+                      source = code
+                  result = subprocess.run(command, input=source, text=True, capture_output=True)
+                  if result.returncode:
+                      raise SystemExit(f"Script {index} syntax error:\\n{result.stderr}")
+              print(f"Script {index}: syntax OK")
+          PY
+          node --check web/sw.js
