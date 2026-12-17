@@ -6,11 +6,10 @@ import android.os.Bundle
 import android.graphics.Color
 import android.view.Gravity
 import android.widget.*
-import android.os.Handler
-import android.os.Looper
-import android.util.Log
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import com.google.firebase.FirebaseException
-import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.PhoneAuthOptions
 import com.google.firebase.auth.PhoneAuthProvider
@@ -23,35 +22,40 @@ class MainActivity : Activity() {
     private lateinit var phoneInput: EditText
     private lateinit var codeInput: EditText
     private lateinit var status: TextView
-    private lateinit var sendButton: Button
-
-    private val handler = Handler(Looper.getMainLooper())
+    private lateinit var logView: TextView
     private var verificationId: String? = null
-    private var requestInProgress = false
+
+    private val logs = StringBuilder()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            saveLog("CRASH", error)
+            android.os.Process.killProcess(android.os.Process.myPid())
+        }
+
         try {
-            FirebaseApp.initializeApp(this)
             auth = FirebaseAuth.getInstance()
-            showLoginScreen()
+            buildScreen()
+            saveMessage("Приложение запущено")
         } catch (e: Exception) {
-            showFatalError("Ошибка Firebase: ${e.message}")
+            saveLog("ON CREATE", e)
+            showError(e)
         }
     }
 
-    private fun showLoginScreen() {
+    private fun buildScreen() {
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(32, 32, 32, 32)
+            setPadding(24, 24, 24, 24)
             setBackgroundColor(Color.rgb(18, 24, 38))
         }
 
         val title = TextView(this).apply {
             text = "ТУХОЧАТ"
-            textSize = 32f
+            textSize = 30f
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
         }
@@ -63,7 +67,7 @@ class MainActivity : Activity() {
             inputType = 3
         }
 
-        sendButton = Button(this).apply {
+        val sendButton = Button(this).apply {
             text = "Получить SMS-код"
             setOnClickListener { sendCode() }
         }
@@ -87,14 +91,68 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
         }
 
+        logView = TextView(this).apply {
+            textSize = 12f
+            setTextColor(Color.YELLOW)
+            setPadding(0, 16, 0, 16)
+        }
+
+        val copyButton = Button(this).apply {
+            text = "Скопировать журнал ошибок"
+            setOnClickListener {
+                val clipboard =
+                    getSystemService(Context.CLIPBOARD_SERVICE)
+                        as ClipboardManager
+                clipboard.setPrimaryClip(
+                    ClipData.newPlainText("TuhoChat log", logs.toString())
+                )
+                status.text = "Журнал скопирован"
+            }
+        }
+
         layout.addView(title)
         layout.addView(phoneInput)
         layout.addView(sendButton)
         layout.addView(codeInput)
         layout.addView(verifyButton)
         layout.addView(status)
+        layout.addView(logView)
+        layout.addView(copyButton)
 
-        setContentView(layout)
+        setContentView(ScrollView(this).apply {
+            addView(layout)
+        })
+    }
+
+    private fun saveMessage(message: String) {
+        logs.append("\n").append(message)
+        runOnUiThread {
+            logView.text = logs.toString()
+        }
+    }
+
+    private fun saveLog(label: String, error: Throwable) {
+        val message = "\n$label: ${error.javaClass.name}\n" +
+            "${error.localizedMessage}\n" +
+            error.stackTraceToString()
+
+        logs.append(message)
+
+        try {
+            openFileOutput("tuhochat_errors.txt", MODE_APPEND).use {
+                it.write(message.toByteArray())
+            }
+        } catch (_: Exception) {
+        }
+
+        runOnUiThread {
+            logView.text = logs.toString()
+            status.text = "$label: ${error.localizedMessage}"
+        }
+    }
+
+    private fun showError(error: Throwable) {
+        status.text = "Ошибка: ${error.localizedMessage}"
     }
 
     private fun sendCode() {
@@ -105,67 +163,40 @@ class MainActivity : Activity() {
             return
         }
 
-        if (requestInProgress) return
-
-        requestInProgress = true
-        sendButton.isEnabled = false
         status.text = "1/3: Подготовка Firebase..."
-
-        handler.postDelayed({
-            if (requestInProgress) {
-                requestInProgress = false
-                sendButton.isEnabled = true
-                status.text =
-                    "Тайм-аут: Firebase не ответил за 30 секунд. Проверьте сеть и Google Play Services."
-            }
-        }, 30000)
+        saveMessage("Начат запрос SMS для номера $phone")
 
         try {
-            status.text = "2/3: Отправляем запрос Firebase..."
-
             val callbacks =
                 object : PhoneAuthProvider.OnVerificationStateChangedCallbacks() {
 
                     override fun onVerificationCompleted(
                         credential: PhoneAuthCredential
                     ) {
-                        requestInProgress = false
-                        handler.removeCallbacksAndMessages(null)
+                        saveMessage("Автоматическое подтверждение")
                         signIn(credential)
                     }
 
-                    override fun onVerificationFailed(e: FirebaseException) {
-                        requestInProgress = false
-                        handler.removeCallbacksAndMessages(null)
-
-                        runOnUiThread {
-                            sendButton.isEnabled = true
-                            status.text =
-                                "ОШИБКА Firebase: ${e.javaClass.simpleName}\n${e.localizedMessage}"
-                        }
-
-                        Log.e("TUHOCHAT_AUTH", "Phone verification failed", e)
+                    override fun onVerificationFailed(
+                        e: FirebaseException
+                    ) {
+                        saveLog("FIREBASE VERIFICATION FAILED", e)
                     }
 
                     override fun onCodeSent(
                         id: String,
                         token: PhoneAuthProvider.ForceResendingToken
                     ) {
-                        requestInProgress = false
-                        handler.removeCallbacksAndMessages(null)
-
+                        verificationId = id
+                        saveMessage("Firebase сообщил: код отправлен")
                         runOnUiThread {
-                            verificationId = id
-                            sendButton.isEnabled = true
-                            status.text = "3/3: Код отправлен! Проверьте SMS."
+                            status.text = "Код отправлен! Введите его ниже."
                         }
                     }
 
                     override fun onCodeAutoRetrievalTimeOut(id: String) {
-                        requestInProgress = false
-                        sendButton.isEnabled = true
-                        status.text =
-                            "Время автоматической проверки истекло. Если SMS пришло, введите код."
+                        verificationId = id
+                        saveMessage("Время автоматического получения кода истекло")
                     }
                 }
 
@@ -176,14 +207,15 @@ class MainActivity : Activity() {
                 .setCallbacks(callbacks)
                 .build()
 
+            status.text = "2/3: Отправляем запрос Firebase..."
+            saveMessage("Вызов verifyPhoneNumber")
+
             PhoneAuthProvider.verifyPhoneNumber(options)
 
+            saveMessage("Вызов verifyPhoneNumber завершён")
+
         } catch (e: Exception) {
-            requestInProgress = false
-            handler.removeCallbacksAndMessages(null)
-            sendButton.isEnabled = true
-            status.text = "ИСКЛЮЧЕНИЕ: ${e.javaClass.simpleName}\n${e.message}"
-            Log.e("TUHOCHAT_AUTH", "Request exception", e)
+            saveLog("VERIFY PHONE NUMBER EXCEPTION", e)
         }
     }
 
@@ -200,24 +232,21 @@ class MainActivity : Activity() {
     }
 
     private fun signIn(credential: PhoneAuthCredential) {
-        auth.signInWithCredential(credential)
-            .addOnCompleteListener(this) { task ->
-                if (task.isSuccessful) {
-                    status.text = "Добро пожаловать в ТУХОЧАТ!"
-                } else {
-                    status.text =
-                        "Ошибка входа: ${task.exception?.localizedMessage}"
+        try {
+            auth.signInWithCredential(credential)
+                .addOnCompleteListener(this) { task ->
+                    if (task.isSuccessful) {
+                        status.text = "Добро пожаловать в ТУХОЧАТ!"
+                        saveMessage("Вход успешен")
+                    } else {
+                        val error = task.exception
+                        if (error != null) {
+                            saveLog("SIGN IN FAILED", error)
+                        }
+                    }
                 }
-            }
-    }
-
-    private fun showFatalError(message: String) {
-        val view = TextView(this).apply {
-            text = message
-            textSize = 18f
-            setTextColor(Color.RED)
-            setPadding(30, 30, 30, 30)
+        } catch (e: Exception) {
+            saveLog("SIGN IN EXCEPTION", e)
         }
-        setContentView(view)
     }
 }
