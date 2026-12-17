@@ -202,7 +202,79 @@ body{background:#edeef0;color:#222;font-family:-apple-system,BlinkMacSystemFont,
   }
   input[type=file]{font-size:16px!important}
 }
-\n</style>
+\n
+/* TuhoChat 2026 premium interaction polish */
+:root{--surface:#fff;--surface-soft:#f6f8fb;--accent:#0077ff;--accent-soft:#e8f3ff;--text:#222;--muted:#818c99}
+html{height:100%;-webkit-text-size-adjust:100%;text-size-adjust:100%;scrollbar-gutter:stable}
+body{min-height:100%;overscroll-behavior-y:none}
+button{font-family:inherit;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:2px solid #0077ff;outline-offset:2px}
+.app{isolation:isolate}
+.topbar{box-shadow:0 1px 4px #00000008}
+.topbrand-mark{box-shadow:0 3px 9px #0077ff35;transition:transform .2s}
+.topbrand:hover .topbrand-mark{transform:rotate(-7deg) scale(1.05)}
+.topbar-search{transition:background .18s,box-shadow .18s}
+.topbar-search:hover{background:#e8edf3;box-shadow:inset 0 0 0 1px #d8e1ec}
+#topProfileBtn{transition:background .18s}
+#topProfileBtn:active,.side-actions .btn:active,.tools .btn:active{transform:scale(.97)}
+#peopleList{scrollbar-width:thin;scrollbar-color:#cbd5e1 transparent}
+.person{min-height:66px;transition:background .16s,border-color .16s}
+.person .avatar{overflow:hidden}
+.person .details{overflow:hidden}
+.person-sub{margin-top:3px}
+.person-sub small{line-height:1.35}
+.person.active .person-title b{color:#0066e6}
+.pin-chat{width:30px;height:30px;font-size:15px}
+.pin-chat.pinned{background:#e5f1ff}
+.chat-head{min-height:64px}
+.chat-head .who{overflow:hidden}
+.chat-head .who b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chat-head .who small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.messages{scrollbar-width:thin;scrollbar-color:#cbd5e1 transparent;overscroll-behavior:contain;scroll-behavior:smooth}
+.msg-row{animation:messageIn .18s ease-out}
+@keyframes messageIn{from{opacity:.45;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+.bubble{line-height:1.5;max-width:100%}
+.bubble img{cursor:zoom-in;transition:filter .2s}
+.bubble img:hover{filter:brightness(.96)}
+.msg-meta{user-select:none}
+.reactions{flex-wrap:wrap}
+.react-btn{min-width:34px;min-height:30px;cursor:pointer}
+.react-btn:active{transform:scale(.92)}
+.composer{padding-bottom:max(14px,env(safe-area-inset-bottom))}
+.composer .field{min-height:42px}
+#sendBtn{flex:none;transition:transform .16s,background .16s,opacity .16s}
+#sendBtn:hover{background:#0066e6}
+#sendBtn:active{transform:scale(.92)}
+.tools .btn{min-height:34px}
+.status-toast{position:fixed;z-index:30;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translate(-50%,12px);opacity:0;pointer-events:none;background:#202b3c;color:#fff;padding:11px 16px;border-radius:12px;box-shadow:0 8px 30px #0003;font-size:13px;max-width:min(90vw,420px);text-align:center;transition:opacity .2s,transform .2s}
+.status-toast.show{opacity:1;transform:translate(-50%,0)}
+.status-toast.error{background:#b42318}
+.modal-back{overscroll-behavior:contain}
+.modal{max-height:min(88dvh,720px);overflow:auto}
+.empty{line-height:1.6}
+@media(min-width:721px){
+ .app{width:min(1320px,calc(100% - 40px));height:min(900px,calc(100dvh - 40px));margin:20px auto;grid-template-columns:280px minmax(0,1fr)}
+ .messages{padding:24px clamp(24px,4vw,64px)}
+ .composer{padding-left:clamp(18px,4vw,64px);padding-right:clamp(18px,4vw,64px)}
+ .msg-row{max-width:min(68%,620px)}
+}
+@media(max-width:720px){
+ .topbar{padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}
+ .app{height:100dvh;height:100svh}
+ .app.mobile-chat{height:100dvh;height:100svh}
+ .chat-head{padding-top:max(9px,env(safe-area-inset-top))}
+ .messages{padding:12px 12px 18px}
+ .msg-row{max-width:90%}
+ .bubble{font-size:15px}
+ .composer{padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right))}
+ .tools .btn{min-height:36px}
+ .status-toast{bottom:calc(78px + env(safe-area-inset-bottom))}
+}
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
+
+</style>
 </head>
 <body>
 <div id="authView" class="shell"><section class="auth">
@@ -269,7 +341,7 @@ window.addEventListener('pagehide',()=>{if(currentUser)setPresence(false)});
 function timeLabel(value){const date=value?.toDate?value.toDate():value instanceof Date?value:null;if(!date)return'';const now=new Date(),same=date.toDateString()===now.toDateString();return same?date.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):date.toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit'})}
 function unreadFor(chat){const last=chat.lastMessageAt?.toDate?chat.lastMessageAt.toDate():null;const read=chat.readBy?.[currentUser.uid]?.toDate?chat.readBy[currentUser.uid].toDate():null;return !!(last&&chat.lastSenderId&&chat.lastSenderId!==currentUser.uid&&(!read||last>read))}
 function listenChats(){chatsUnsub?.();chatsUnsub=onSnapshot(query(collection(db,'chats'),where('participants','array-contains',currentUser.uid)),async snap=>{try{const rows=await Promise.all(snap.docs.map(async d=>{const data=d.data(),other=(data.participants||[]).find(x=>x!==currentUser.uid);if(!other)return null;const [profile,lastSnap]=await Promise.all([getDoc(doc(db,'publicProfiles',other)),getDocs(query(collection(db,'chats',d.id,'messages'),orderBy('createdAt','desc'),limit(1)))]);const last=lastSnap.docs[0]?.data()||{};const preview=data.lastMessage||(last.text|| (last.imageUrl?'📷 Фото':last.voiceUrl?'🎙 Голосовое':''));const stamp=data.lastMessageAt||last.createdAt;return{id:d.id,other,p:profile.data()||{},lastMessage:preview,lastMessageAt:stamp,lastSenderId:data.lastSenderId||last.senderId,unread:unreadFor({...data,lastMessageAt:stamp,lastSenderId:data.lastSenderId||last.senderId}),pinned:(data.pinnedBy||[]).includes(currentUser.uid)}}));window.chatRows=rows.filter(Boolean);renderChatList()}catch(e){console.error('Не удалось обновить список чатов',e)}})}
-function renderChatList(){const filter=$('searchPeople').value.toLowerCase();const rows=(window.chatRows||[]).filter(x=>(x.p.displayName||x.p.username||'').toLowerCase().includes(filter)||String(x.lastMessage||'').toLowerCase().includes(filter)).sort((a,b)=>(Number(b.pinned)-Number(a.pinned))||((b.lastMessageAt?.toMillis?.()||0)-(a.lastMessageAt?.toMillis?.()||0)));$('peopleList').innerHTML=rows.length?'':'<div class="empty"><div style="font-size:28px;margin-bottom:8px">💬</div>Здесь появятся ваши переписки.<br>Найди человека, чтобы начать общение.</div>';rows.forEach(x=>{const el=document.createElement('div');el.className='person'+(activeChat===x.id?' active':'');const name=x.p.displayName||x.p.username||'Пользователь';const pic=x.p.photoUrl?'<img class="avatar" src="'+safe(x.p.photoUrl)+'" alt="">':'<div class="avatar">'+safe(name.slice(0,1).toUpperCase())+'</div>';const preview=x.lastMessage?(x.lastSenderId===currentUser.uid?'Вы: ':'')+x.lastMessage:(x.p.isOnline?'В сети':'@'+(x.p.username||'пользователь'));el.innerHTML=pic+'<div class="details"><div class="person-title"><b>'+safe(name)+'</b><time>'+safe(timeLabel(x.lastMessageAt))+'</time></div><div class="person-sub"><small>'+safe(preview)+'</small>'+(x.unread?'<span class="unread-badge">1</span>':'')+'</div></div><button class="pin-chat'+(x.pinned?' pinned':'')+'" type="button" title="'+(x.pinned?'Открепить':'Закрепить')+'">'+(x.pinned?'📌':'⌖')+'</button>';el.onclick=()=>openChat(x.id,x.other,x.p);el.querySelector('.pin-chat').onclick=async e=>{e.stopPropagation();try{const ref=doc(db,'chats',x.id),s=await getDoc(ref),pins=s.data()?.pinnedBy||[],next=x.pinned?pins.filter(v=>v!==currentUser.uid):[...pins,currentUser.uid];await updateDoc(ref,{pinnedBy:next})}catch(err){alert('Не удалось закрепить чат: '+err.message)}};$('peopleList').append(el)})}
+function renderChatList(){const filter=$('searchPeople').value.toLowerCase();const rows=(window.chatRows||[]).filter(x=>(x.p.displayName||x.p.username||'').toLowerCase().includes(filter)||String(x.lastMessage||'').toLowerCase().includes(filter)).sort((a,b)=>(Number(b.pinned)-Number(a.pinned))||((b.lastMessageAt?.toMillis?.()||0)-(a.lastMessageAt?.toMillis?.()||0)));$('peopleList').innerHTML=rows.length?'':'<div class="empty"><div style="font-size:28px;margin-bottom:8px">💬</div>Здесь появятся ваши переписки.<br>Найди человека, чтобы начать общение.</div>';rows.forEach(x=>{const el=document.createElement('div');el.className='person'+(activeChat===x.id?' active':'');const name=x.p.displayName||x.p.username||'Пользователь';const pic=x.p.photoUrl?'<img class="avatar" src="'+safe(x.p.photoUrl)+'" alt="">':'<div class="avatar">'+safe(name.slice(0,1).toUpperCase())+'</div>';const preview=x.lastMessage?(x.lastSenderId===currentUser.uid?'Вы: ':'')+x.lastMessage:(x.p.isOnline?'В сети':'@'+(x.p.username||'пользователь'));el.innerHTML=pic+'<div class="details"><div class="person-title"><b>'+safe(name)+'</b><time>'+safe(timeLabel(x.lastMessageAt))+'</time></div><div class="person-sub"><small>'+safe(preview)+'</small>'+(x.unread?'<span class="unread-badge">1</span>':'')+'</div></div><button class="pin-chat'+(x.pinned?' pinned':'')+'" type="button" title="'+(x.pinned?'Открепить':'Закрепить')+'">'+(x.pinned?'📌':'⌖')+'</button>';el.onclick=()=>openChat(x.id,x.other,x.p);el.querySelector('.pin-chat').onclick=async e=>{e.stopPropagation();const pin=e.currentTarget;pin.disabled=true;try{const ref=doc(db,'chats',x.id),s=await getDoc(ref),pins=s.data()?.pinnedBy||[],next=x.pinned?pins.filter(v=>v!==currentUser.uid):[...pins,currentUser.uid];await updateDoc(ref,{pinnedBy:next});x.pinned=!x.pinned;pin.classList.toggle('pinned',x.pinned);pin.textContent=x.pinned?'📌':'⌖';pin.title=x.pinned?'Открепить':'Закрепить';renderChatList();toast(x.pinned?'Чат закреплён':'Чат откреплён')}catch(err){toast('Не удалось закрепить чат: '+err.message,true)}finally{pin.disabled=false}};$('peopleList').append(el)})}
 $('searchPeople').oninput=renderChatList;
 async function findUsers(){showModal('Найти пользователя','<input id="findQuery" class="field" placeholder="Имя пользователя"><button id="doFind" class="btn full">Искать</button><div id="findResults"></div>');$('doFind').onclick=async()=>{const q=$('findQuery').value.trim().toLowerCase();if(q.length<2){$('findResults').textContent='Введи хотя бы 2 буквы';return}const s=await getDocs(query(collection(db,'publicProfiles'),where('nameSearch','>=',q),where('nameSearch','<=',q+'\uf8ff'),limit(20)));const target=$('findResults');target.innerHTML='';const found=s.docs.filter(d=>d.id!==currentUser.uid);if(!found.length){target.textContent='Пользователи не найдены';return}found.forEach(d=>{const p=d.data(),b=document.createElement('button');b.className='btn secondary full';b.textContent='💬 '+(p.displayName||p.username||'Пользователь');b.onclick=()=>{ $('modalRoot').innerHTML='';createChat(d.id)};target.append(b)})}}
 $('findBtn').onclick=findUsers;$('findFirst').onclick=findUsers;$('topFindBtn').onclick=findUsers;$('topProfileBtn').onclick=()=>$('profileBtn').click();$('chatProfileBtn').onclick=()=>viewOtherProfile();$('emojiBtn').onclick=()=>{const input=$('messageInput'),emojis=['😀','😂','❤️','😍','👍','🔥','🥹','😎','🎉','🤝'];const menu=document.createElement('div');menu.className='emoji-menu';menu.innerHTML=emojis.map(e=>'<button type="button">'+e+'</button>').join('');document.querySelector('.emoji-menu')?.remove();$('modalRoot').append(menu);menu.querySelectorAll('button').forEach(b=>b.onclick=()=>{input.value+=b.textContent;input.focus();menu.remove()});setTimeout(()=>document.addEventListener('click',function closeEmoji(e){if(!menu.contains(e.target)&&e.target!==$('emojiBtn')){menu.remove();document.removeEventListener('click',closeEmoji)}},{once:true}),0)};
@@ -294,5 +366,11 @@ $('profileBtn').onclick=async()=>{const p=(await getDoc(doc(db,'publicProfiles',
 $('logout').onclick=async()=>{await setPresence(false);await signOut(auth)};$('backBtn').onclick=()=>{stopListeners();activeChat=null;$('chatView').classList.add('hidden');$('emptyState').classList.remove('hidden');renderChatList()};
 $('backBtn').onclick=()=>{stopListeners();activeChat=null;activeOther=null;$('appView').classList.remove('mobile-chat');$('chatView').classList.add('hidden');$('emptyState').classList.remove('hidden');renderChatList()};
 function cleanup(){stopListeners();chatsUnsub?.();searchUnsub?.();if(currentUser)setPresence(false)}
+
+/* Small quality-of-life interactions */
+function toast(message,isError=false){let node=document.getElementById('tuhoToast');if(!node){node=document.createElement('div');node.id='tuhoToast';node.className='status-toast';node.setAttribute('role','status');node.setAttribute('aria-live','polite');document.body.append(node)}node.textContent=message;node.classList.toggle('error',!!isError);node.classList.add('show');clearTimeout(window.__tuhoToastTimer);window.__tuhoToastTimer=setTimeout(()=>node.classList.remove('show'),2600)}
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();if(!document.getElementById('appView').classList.contains('hidden')){const search=document.getElementById('searchPeople');if(search){search.focus();search.select()}}}if(e.key==='Escape'){document.getElementById('modalRoot').innerHTML='';document.querySelector('.emoji-menu')?.remove()}});
+document.addEventListener('dblclick',async e=>{const bubble=e.target.closest('.bubble');if(!bubble)return;const text=bubble.innerText?.trim();if(!text)return;try{await navigator.clipboard.writeText(text);toast('Текст сообщения скопирован')}catch{}});
+document.addEventListener('click',e=>{const image=e.target.closest('.bubble img');if(!image)return;const overlay=document.createElement('div');overlay.className='modal-back';overlay.style.zIndex='40';overlay.innerHTML='<img alt="Фото" style="max-width:min(94vw,1100px);max-height:88dvh;object-fit:contain;border-radius:12px;box-shadow:0 12px 48px #0008">';overlay.querySelector('img').src=image.src;overlay.onclick=()=>overlay.remove();document.body.append(overlay)});
 </script>
 </body></html>
