@@ -48,10 +48,14 @@ class MainActivity : Activity() {
         messagesListener?.remove()
 
         val scroll = ScrollView(this)
+        scroll.clipToPadding = false
+        scroll.isFillViewport = true
 
         root = LinearLayout(this)
         root.orientation = LinearLayout.VERTICAL
-        root.setPadding(24, 24, 24, 24)
+
+        // Увеличенные отступы сверху и снизу
+        root.setPadding(24, 65, 24, 100)
         root.setBackgroundColor(Color.WHITE)
 
         scroll.addView(root)
@@ -62,7 +66,7 @@ class MainActivity : Activity() {
         heading.textSize = 27f
         heading.setTextColor(navy)
         heading.gravity = Gravity.CENTER
-        heading.setPadding(0, 15, 0, 25)
+        heading.setPadding(0, 20, 0, 30)
 
         root.addView(heading)
     }
