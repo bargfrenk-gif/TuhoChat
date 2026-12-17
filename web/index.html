@@ -1044,53 +1044,30 @@ function cleanup(){stopListeners();chatsUnsub?.();searchUnsub?.();if(currentUser
 
 /* Small quality-of-life interactions */
 
-/* Browser notifications: permission is requested only after a user tap. */
-async function notifyIncomingMessage(message,chatId){
+/* Browser notifications: restore the simple tap-to-enable flow that worked before the recent service-worker changes. */
+function notifyIncomingMessage(message,chatId){
  if(!message||message.senderId===currentUser?.uid||localStorage.getItem('tuhochat-notifications')!=='on')return;
  if(!('Notification'in window)||Notification.permission!=='granted')return;
  const row=(window.chatRows||[]).find(x=>x.id===chatId);
  const sender=row?.isGroup?(row.groupName||'Беседа'):(row?.p?.displayName||row?.p?.username||'Новое сообщение');
  const body=message.text||(message.imageUrl?'📷 Фото':message.voiceUrl?'🎙 Голосовое сообщение':'Новое сообщение');
- try{
-  if('serviceWorker'in navigator){
-   const registration=await navigator.serviceWorker.ready;
-   await registration.showNotification('TuhoChat · '+sender,{body:String(body).slice(0,120),tag:'tuho-'+chatId,icon:'./icon.svg',data:{chatId}});
-  }else{
-   const n=new Notification('TuhoChat · '+sender,{body:String(body).slice(0,120),tag:'tuho-'+chatId});
-   n.onclick=()=>{window.focus();n.close()};
-  }
- }catch(e){console.debug('Notification unavailable',e)}
+ try{const n=new Notification('TuhoChat · '+sender,{body:String(body).slice(0,120),tag:'tuho-'+chatId});n.onclick=()=>{window.focus();n.close()}}catch(e){console.debug('Notification unavailable',e)}
 }
 $('notifyToggle').onclick=async()=>{
  const button=$('notifyToggle');
- if(button.dataset.busy==='1')return;
- if(!window.isSecureContext){toast('Открой TuhoChat по HTTPS — без этого уведомления недоступны',true);return}
  if(!('Notification'in window)){toast('Этот браузер не поддерживает уведомления',true);return}
- if(!('serviceWorker'in navigator)){toast('В этом браузере недоступны системные уведомления',true);return}
- if(Notification.permission==='denied'){toast('Доступ запрещён браузером. Открой настройки сайта TuhoChat и разреши уведомления',true);return}
- button.dataset.busy='1';button.disabled=true;
+ if(Notification.permission==='denied'){toast('Разреши уведомления для TuhoChat в настройках браузера',true);return}
  try{
-  // Вызвать запрос разрешения непосредственно в обработчике жеста,
-  // до любых await: мобильные браузеры могут терять user activation после ожидания.
-  const permissionPromise=Notification.permission==='granted'
-   ?Promise.resolve('granted')
-   :Notification.requestPermission();
-  toast('Запрашиваю разрешение на уведомления…');
-  const permission=await permissionPromise;
-  if(permission!=='granted'){localStorage.setItem('tuhochat-notifications','off');toast('Разрешение не выдано. Проверь настройки уведомлений сайта',true);return}
-  await navigator.serviceWorker.register('./sw.js');
-  const registration=await Promise.race([
-   navigator.serviceWorker.ready,
-   new Promise((_,reject)=>setTimeout(()=>reject(new Error('Service Worker не активировался')),10000))
-  ]);
-  if(!registration.active)throw new Error('Фоновый обработчик уведомлений не запущен');
-  localStorage.setItem('tuhochat-notifications','on');
-  button.classList.add('enabled');button.textContent='🔔';button.title='Уведомления включены';button.setAttribute('aria-label','Уведомления включены');
-  toast('Уведомления подключены');
- }catch(e){
-  console.error('Notification setup failed',e);
-  toast('Ошибка подключения уведомлений: '+(e?.message||String(e)),true);
- }finally{button.dataset.busy='0';button.disabled=false}
+  const permission=Notification.permission==='granted'?'granted':await Notification.requestPermission();
+  if(permission==='granted'){
+   localStorage.setItem('tuhochat-notifications','on');
+   button.classList.add('enabled');button.textContent='🔔';button.title='Уведомления включены';button.setAttribute('aria-label','Уведомления включены');
+   toast('Уведомления включены');
+  }else{
+   localStorage.setItem('tuhochat-notifications','off');
+   toast('Разрешение на уведомления не выдано',true);
+  }
+ }catch(e){console.error('Notification setup failed',e);toast('Не удалось включить уведомления: '+(e?.message||'ошибка браузера'),true)}
 };
 if(localStorage.getItem('tuhochat-notifications')==='on'){
  $('notifyToggle').classList.add('enabled');$('notifyToggle').title='Уведомления включены';$('notifyToggle').setAttribute('aria-label','Уведомления включены');
