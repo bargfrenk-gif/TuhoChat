@@ -857,7 +857,8 @@ if($('messageStatus'))$('messageStatus').textContent='Проверяем лок�
   }
  }finally{clearTimeout(timer)}
 })();
-$('messageInput').focus()}
+// Не открываем экранную клавиатуру автоматически при входе в переписку.
+}
 function renderMessages(chatId,docs){
  const area=$('messages');
  if(!area||activeChat!==chatId)return;
@@ -1253,6 +1254,8 @@ const handleChatBack=e=>{
  e.preventDefault();
  e.stopPropagation();
  if(e.stopImmediatePropagation)e.stopImmediatePropagation();
+ // Снимаем фокус с поля ввода, чтобы клавиатура не всплывала повторно.
+ try{document.activeElement?.blur?.();$('messageInput')?.blur?.();button.blur()}catch{}
  try{closeActiveChat()}catch(err){console.error('Chat close failed:',err)}
  backGuard=false;
 };
