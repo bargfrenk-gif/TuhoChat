@@ -1180,6 +1180,30 @@ class MainActivity : Activity() {
             selectPhoto("chat", chatId)
         }
 
+        val voiceStatus = TextView(this)
+        voiceStatus.text = "Отправляй голосовые сообщения"
+        voiceStatus.textSize = 13f
+        voiceStatus.setTextColor(Color.GRAY)
+        voiceStatus.setPadding(dp(4), dp(8), dp(4), dp(4))
+        root.addView(voiceStatus)
+
+        val voiceButton = Button(this)
+        voiceButton.text = "🎙 Записать голосовое"
+        voiceButton.isAllCaps = false
+        voiceButton.setTextColor(Color.WHITE)
+        voiceButton.background = rounded(navy, 16)
+        voiceButton.setOnClickListener {
+            toggleVoiceRecording(chatId, voiceStatus, voiceButton)
+        }
+        root.addView(
+            voiceButton,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(54)
+            ).apply { bottomMargin = dp(8) }
+        )
+
+
         addButton("Отправить сообщение") {
             val messageText = input.text.toString().trim()
             val user = auth.currentUser ?: return@addButton
@@ -1235,6 +1259,8 @@ class MainActivity : Activity() {
                     val sender = document.getString("senderId") ?: ""
                     val messageText = document.getString("text") ?: ""
                     val imageUrl = document.getString("imageUrl")
+                    val voiceUrl = document.getString("voiceUrl")
+                    val voiceDurationMs = document.getLong("voiceDurationMs") ?: 0L
                     val mine = sender == auth.currentUser?.uid
 
                     val bubble = LinearLayout(this)
@@ -1281,6 +1307,27 @@ class MainActivity : Activity() {
                             .into(image)
 
                         bubble.addView(image)
+                    }
+
+
+                    if (!voiceUrl.isNullOrBlank()) {
+                        val voiceMessageButton = Button(this)
+                        val seconds = ((voiceDurationMs + 999) / 1000).coerceAtLeast(1)
+                        voiceMessageButton.text = "▶  Голосовое · ${seconds} сек."
+                        voiceMessageButton.textSize = 14f
+                        voiceMessageButton.isAllCaps = false
+                        voiceMessageButton.setTextColor(if (mine) Color.WHITE else navy)
+                        voiceMessageButton.background = rounded(
+                            if (mine) Color.rgb(48, 66, 101) else lightBlue,
+                            14
+                        )
+                        voiceMessageButton.setOnClickListener {
+                            playVoiceMessage(voiceUrl, voiceMessageButton)
+                        }
+                        bubble.addView(
+                            voiceMessageButton,
+                            LinearLayout.LayoutParams(dp(235), dp(52))
+                        )
                     }
 
                     val reactionRow = LinearLayout(this)
