@@ -19,13 +19,22 @@ class MainActivity : Activity() {
     private lateinit var phoneInput: EditText
     private lateinit var codeInput: EditText
     private lateinit var status: TextView
+    private lateinit var sendButton: Button
+
     private var verificationId: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        auth = FirebaseAuth.getInstance()
+        try {
+            auth = FirebaseAuth.getInstance()
+            showLoginScreen()
+        } catch (e: Exception) {
+            showFatalError("Ошибка запуска Firebase: ${e.message}")
+        }
+    }
 
+    private fun showLoginScreen() {
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -54,9 +63,11 @@ class MainActivity : Activity() {
             inputType = 3
         }
 
-        val sendButton = Button(this).apply {
+        sendButton = Button(this).apply {
             text = "Получить SMS-код"
-            setOnClickListener { sendCode() }
+            setOnClickListener {
+                sendCode()
+            }
         }
 
         codeInput = EditText(this).apply {
@@ -68,7 +79,9 @@ class MainActivity : Activity() {
 
         val verifyButton = Button(this).apply {
             text = "Подтвердить код"
-            setOnClickListener { verifyCode() }
+            setOnClickListener {
+                verifyCode()
+            }
         }
 
         status = TextView(this).apply {
@@ -97,40 +110,53 @@ class MainActivity : Activity() {
             return
         }
 
-        status.text = "Отправляем SMS..."
+        sendButton.isEnabled = false
+        status.text = "Подключаемся к Firebase..."
 
-        val callbacks =
-            object : PhoneAuthProvider.OnVerificationStateChangedCallbacks() {
+        try {
+            val callbacks =
+                object : PhoneAuthProvider.OnVerificationStateChangedCallbacks() {
 
-                override fun onVerificationCompleted(
-                    credential: PhoneAuthCredential
-                ) {
-                    signIn(credential)
+                    override fun onVerificationCompleted(
+                        credential: PhoneAuthCredential
+                    ) {
+                        signIn(credential)
+                    }
+
+                    override fun onVerificationFailed(
+                        e: FirebaseException
+                    ) {
+                        runOnUiThread {
+                            sendButton.isEnabled = true
+                            status.text = "Ошибка Firebase: ${e.localizedMessage}"
+                        }
+                    }
+
+                    override fun onCodeSent(
+                        id: String,
+                        token: PhoneAuthProvider.ForceResendingToken
+                    ) {
+                        runOnUiThread {
+                            verificationId = id
+                            sendButton.isEnabled = true
+                            status.text = "Код отправлен! Проверьте SMS."
+                        }
+                    }
                 }
 
-                override fun onVerificationFailed(
-                    e: FirebaseException
-                ) {
-                    status.text = "Ошибка: ${e.localizedMessage}"
-                }
+            val options = PhoneAuthOptions.newBuilder(auth)
+                .setPhoneNumber(phone)
+                .setTimeout(60L, TimeUnit.SECONDS)
+                .setActivity(this)
+                .setCallbacks(callbacks)
+                .build()
 
-                override fun onCodeSent(
-                    id: String,
-                    token: PhoneAuthProvider.ForceResendingToken
-                ) {
-                    verificationId = id
-                    status.text = "Код отправлен! Введите его ниже."
-                }
-            }
+            PhoneAuthProvider.verifyPhoneNumber(options)
 
-        val options = PhoneAuthOptions.newBuilder(auth)
-            .setPhoneNumber(phone)
-            .setTimeout(60L, TimeUnit.SECONDS)
-            .setActivity(this)
-            .setCallbacks(callbacks)
-            .build()
-
-        PhoneAuthProvider.verifyPhoneNumber(options)
+        } catch (e: Exception) {
+            sendButton.isEnabled = true
+            status.text = "Ошибка запуска: ${e.localizedMessage}"
+        }
     }
 
     private fun verifyCode() {
@@ -142,18 +168,36 @@ class MainActivity : Activity() {
             return
         }
 
-        signIn(PhoneAuthProvider.getCredential(id, code))
+        try {
+            signIn(PhoneAuthProvider.getCredential(id, code))
+        } catch (e: Exception) {
+            status.text = "Ошибка кода: ${e.localizedMessage}"
+        }
     }
 
     private fun signIn(credential: PhoneAuthCredential) {
-        auth.signInWithCredential(credential)
-            .addOnCompleteListener(this) { task ->
-                if (task.isSuccessful) {
-                    status.text = "Добро пожаловать в ТУХОЧАТ!"
-                } else {
-                    status.text =
-                        "Не удалось войти: ${task.exception?.localizedMessage}"
+        try {
+            auth.signInWithCredential(credential)
+                .addOnCompleteListener(this) { task ->
+                    if (task.isSuccessful) {
+                        status.text = "Добро пожаловать в ТУХОЧАТ!"
+                    } else {
+                        status.text =
+                            "Ошибка входа: ${task.exception?.localizedMessage}"
+                    }
                 }
-            }
+        } catch (e: Exception) {
+            status.text = "Ошибка авторизации: ${e.localizedMessage}"
+        }
+    }
+
+    private fun showFatalError(message: String) {
+        val view = TextView(this).apply {
+            text = message
+            textSize = 18f
+            setTextColor(Color.RED)
+            setPadding(30, 30, 30, 30)
+        }
+        setContentView(view)
     }
 }
