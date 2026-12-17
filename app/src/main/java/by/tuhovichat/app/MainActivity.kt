@@ -558,7 +558,7 @@ class MainActivity : Activity() {
         }
         val passwordInput = EditText(this).apply {
             hint = "Новый пароль (минимум 6 символов)"
-            singleLine = true
+            setSingleLine(true)
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
         }
         layout.addView(usernameInput)
