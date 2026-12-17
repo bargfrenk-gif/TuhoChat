@@ -1461,11 +1461,19 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
 </style>
 \n
 <style id="tuho-message-actions-mobile-fix">
-/* Keep message actions out of the conversation until requested. */
-.msg-actions{display:none!important;opacity:1!important;flex-wrap:wrap;gap:6px;margin-top:7px}
-.msg-row.show-actions .msg-actions{display:flex!important}
-@media(hover:hover){.msg-row:hover .msg-actions{display:flex!important}}
-@media(hover:none){.msg-row .bubble{cursor:pointer;-webkit-tap-highlight-color:transparent}.msg-row.show-actions .msg-actions{display:flex!important}}
-.msg-actions button{background:#203247!important;color:#d7e4f2!important;border:1px solid #344b62!important;border-radius:12px!important;padding:8px 10px!important;font-size:12px!important}
+/* Override legacy always-visible preference and restore a compact message timeline. */
+body .msg-row .msg-actions,body.tuho100-actions .msg-row .msg-actions{display:none!important;visibility:hidden!important;opacity:0!important;flex-wrap:wrap;gap:6px;margin-top:7px}
+body .msg-row.show-actions .msg-actions,body.tuho100-actions .msg-row.show-actions .msg-actions{display:flex!important;visibility:visible!important;opacity:1!important}
+@media(hover:hover){body .msg-row:hover .msg-actions,body.tuho100-actions .msg-row:hover .msg-actions{display:flex!important;visibility:visible!important;opacity:1!important}}
+@media(hover:none){body .msg-row .bubble{cursor:pointer;-webkit-tap-highlight-color:transparent}}
+body .msg-actions button{background:#203247!important;color:#d7e4f2!important;border:1px solid #344b62!important;border-radius:12px!important;padding:8px 10px!important;font-size:12px!important}
+@media(max-width:720px){
+ body #messages{background:#101b29!important;background-image:none!important}
+ body #messages.wallpaper-blue,body #messages.wallpaper-sunset,body #messages.wallpaper-mint,body #messages.wallpaper-lavender,body #messages.wallpaper-night{background:#101b29!important;background-image:none!important}
+ body .tuho100-scroll,body .scroll-latest{display:none!important}
+ body #messages{gap:8px!important;padding:12px 10px!important}
+ body .msg-row{max-width:88%!important}
+ body .msg-row .bubble{font-size:15px!important;line-height:1.4!important}
+}
 </style>
 </body></html>
