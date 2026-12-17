@@ -672,7 +672,7 @@ body.tuho-dark .saved-message{background:#1c2d40;border-color:#30465e}
 <main class="main">
 <div id="emptyState" class="welcome"><div class="symbol">💬</div><h2>Привет в TuhoChat!</h2><p class="muted">Найди друга и начни общаться.</p><button id="findFirst" class="btn">Найти пользователя</button></div>
 <section id="chatView" class="hidden" style="display:flex;flex-direction:column;min-height:0;height:100%">
-<header class="chat-head"><button id="backBtn" type="button" class="btn secondary" style="padding:8px 11px">←</button><img id="chatAvatar" class="avatar" alt=""><div class="who"><b id="chatName">Собеседник</b><small id="chatPresence"> </small></div><button id="chatProfileBtn" class="btn secondary chat-profile-btn" type="button" title="Открыть профиль">Профиль</button></header>
+<header class="chat-head"><a id="backBtn" href="./" class="btn secondary" aria-label="Вернуться к списку чатов" title="Вернуться к списку чатов" style="padding:8px 11px;text-decoration:none;display:grid;place-items:center">←</a><img id="chatAvatar" class="avatar" alt=""><div class="who"><b id="chatName">Собеседник</b><small id="chatPresence"> </small></div><button id="chatProfileBtn" class="btn secondary chat-profile-btn" type="button" title="Открыть профиль">Профиль</button></header>
 <div id="messageStatus" style="padding:6px 12px;text-align:center;font-size:12px;color:#f0b44c;background:rgba(20,35,52,.92)">Подключаем историю сообщений…</div>
 <div id="messages" class="messages"></div><div id="typing" class="typing"></div>
 <div class="composer"><div id="replyPreview" class="reply-preview"><div class="reply-copy"><b id="replyName">Ответ</b><span id="replyText"></span></div><button id="cancelReply" type="button" aria-label="Отменить ответ">×</button></div><div class="compose-line"><button id="emojiBtn" class="emoji-btn" type="button" title="Добавить эмодзи">☺</button><input id="messageInput" class="field" maxlength="4000" placeholder="Написать сообщение..."><button id="sendBtn" class="btn" title="Отправить">➤</button></div><div class="composer-extras"><span id="messageCounter">0 / 4000</span><button id="clearDraftBtn" type="button">Очистить</button><button id="enterModeBtn" type="button">↵ Enter: отправка</button><span class="quick-emojis"><button type="button" data-quick-emoji="❤️">❤️</button><button type="button" data-quick-emoji="😂">😂</button><button type="button" data-quick-emoji="🔥">🔥</button><button type="button" data-quick-emoji="👍">👍</button><button type="button" data-quick-emoji="🙏">🙏</button></span></div>
@@ -933,18 +933,7 @@ $('logout').onclick=async()=>{await setPresence(false);await signOut(auth)};func
  try{renderChatList()}catch(e){console.warn('Chat list refresh failed:',e)}
 }
 window.tuhoCloseActiveChat=closeActiveChat;
-const backButton=document.getElementById('backBtn');
-if(backButton){
- // На мобильных pointerup/touchend могут теряться из-за перехвата касания.
- // Закрываем чат сразу при фактическом нажатии на саму кнопку.
- const returnToList=e=>{
-  if(e){e.preventDefault();e.stopPropagation()}
-  closeActiveChat();
- };
- backButton.onpointerdown=returnToList;
- backButton.onclick=returnToList;
- backButton.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){returnToList(e)}};
-}
+// Навигация назад выполняется обычной ссылкой, не зависит от обработчиков JavaScript.
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&activeChat)closeActiveChat()});
 
 
