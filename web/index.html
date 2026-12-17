@@ -56,6 +56,16 @@ h2{font-size:22px;margin:0 0 8px}.muted{color:var(--muted)}.field{width:100%;pad
 </section>
 </main></div>
 <div id="modalRoot"></div>
+<script>
+window.addEventListener('error', e => {
+ const el=document.getElementById('authStatus');
+ if(el) el.textContent='Ошибка запуска приложения: '+(e.message||'не удалось загрузить скрипт');
+});
+window.addEventListener('unhandledrejection', e => {
+ const el=document.getElementById('authStatus');
+ if(el) el.textContent='Ошибка подключения: '+(e.reason?.message||String(e.reason||'неизвестная ошибка'));
+});
+</script>
 <script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
 import {getAuth,onAuthStateChanged,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
