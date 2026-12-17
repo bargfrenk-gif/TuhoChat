@@ -935,7 +935,9 @@ function ensureChatTools(){
  const scroll=document.createElement('button');scroll.className='scroll-latest';scroll.id='scrollLatest';scroll.type='button';scroll.textContent='↓';scroll.title='К последним сообщениям';view.append(scroll);
  $('toggleChatSearch').onclick=()=>{$('chatSearchPanel').classList.toggle('show');if($('chatSearchPanel').classList.contains('show'))$('chatSearchInput').focus()};
  $('openChatWallpaper').onclick=openChatWallpaper;
- $('openSavedMessages').onclick=openSavedMessages;\n $('openChatGallery').onclick=openChatGallery;\n $('exportChatHistory').onclick=exportChatHistory;
+ $('openSavedMessages').onclick=openSavedMessages;
+ $('openChatGallery').onclick=openChatGallery;
+ $('exportChatHistory').onclick=exportChatHistory;
  /* Disabled until the wallpaper picker UI is implemented. */
  $('closeChatSearch').onclick=()=>{$('chatSearchPanel').classList.remove('show');$('chatSearchInput').value='';messageSearchTerm='';filterVisibleMessages()};
  $('chatSearchInput').oninput=e=>{messageSearchTerm=e.target.value.trim().toLocaleLowerCase('ru');filterVisibleMessages()};
