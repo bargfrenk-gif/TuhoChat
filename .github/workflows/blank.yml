@@ -17,15 +17,24 @@ jobs:
           python3 - <<'PY'
           from html.parser import HTMLParser
           from pathlib import Path
-          import re, sys
+
+          class Audit(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.ids = []
+              def handle_starttag(self, tag, attrs):
+                  for key, value in attrs:
+                      if key == "id" and value:
+                          self.ids.append(value)
 
           html = Path("web/index.html").read_text(encoding="utf-8")
-          ids = re.findall(r'\\bid=["\\']([^"\\']+)["\\']', html)
-          duplicates = sorted({value for value in ids if ids.count(value) > 1})
-          styles_open = len(re.findall(r'<style\\b', html, re.I))
-          styles_close = len(re.findall(r'</style>', html, re.I))
-          scripts_open = len(re.findall(r'<script\\b', html, re.I))
-          scripts_close = len(re.findall(r'</script>', html, re.I))
+          audit = Audit()
+          audit.feed(html)
+          duplicates = sorted({value for value in audit.ids if audit.ids.count(value) > 1})
+          styles_open = html.lower().count("<style")
+          styles_close = html.lower().count("</style>")
+          scripts_open = html.lower().count("<script")
+          scripts_close = html.lower().count("</script>")
           if duplicates:
               raise SystemExit(f"Duplicate HTML ids: {duplicates}")
           if styles_open != styles_close:
@@ -35,7 +44,7 @@ jobs:
           for required in ("myAvatar", "myName", "profileBtn", "openPublicProfile"):
               if required not in html:
                   raise SystemExit(f"Missing profile control or handler: {required}")
-          print(f"HTML checks passed: {len(ids)} unique ids, {styles_open} styles, {scripts_open} scripts")
+          print(f"HTML checks passed: {len(audit.ids)} unique ids, {styles_open} styles, {scripts_open} scripts")
           PY
       - name: Check JavaScript syntax
         run: |
@@ -44,19 +53,16 @@ jobs:
           import re, subprocess, tempfile
 
           html = Path("web/index.html").read_text(encoding="utf-8")
-          scripts = re.findall(r'<script\\b([^>]*)>([\\s\\S]*?)</script>', html, re.I)
+          scripts = re.findall(r"<script\\b([^>]*)>([\\s\\S]*?)</script>", html, re.I)
           if not scripts:
               raise SystemExit("No script blocks found")
           for index, (attrs, code) in enumerate(scripts, 1):
-              module = bool(re.search(r'\\btype=["\\']module["\\']', attrs, re.I))
+              module = 'type="module"' in attrs.lower() or "type='module'" in attrs.lower()
               with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8") as file:
                   file.write(code)
                   file.flush()
                   command = ["node", "--check", "--input-type=module"] if module else ["node", "--check", file.name]
-                  source = None
-                  if module:
-                      source = code
-                  result = subprocess.run(command, input=source, text=True, capture_output=True)
+                  result = subprocess.run(command, input=code if module else None, text=True, capture_output=True)
                   if result.returncode:
                       raise SystemExit(f"Script {index} syntax error:\\n{result.stderr}")
               print(f"Script {index}: syntax OK")
