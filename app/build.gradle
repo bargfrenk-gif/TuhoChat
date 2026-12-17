@@ -1,3 +1,4 @@
+
 plugins {
     id 'com.android.application'
     id 'org.jetbrains.kotlin.android'
@@ -12,8 +13,8 @@ android {
         applicationId 'by.tuhovichat.app'
         minSdk 23
         targetSdk 35
-        versionCode 2
-        versionName '1.1'
+        versionCode 3
+        versionName '1.2'
     }
 
     compileOptions {
@@ -28,6 +29,10 @@ android {
 
 dependencies {
     implementation platform('com.google.firebase:firebase-bom:34.7.0')
+
     implementation 'com.google.firebase:firebase-auth'
     implementation 'com.google.firebase:firebase-firestore'
+
+    // Исправление ошибки ContextCompat.registerReceiver
+    implementation 'androidx.core:core:1.17.0'
 }
