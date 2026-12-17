@@ -26,6 +26,10 @@ h2{font-size:22px;margin:0 0 8px}.muted{color:var(--muted)}.field{width:100%;pad
 .modal-back{position:fixed;inset:0;background:#10182788;display:grid;place-items:center;padding:16px;z-index:5}.modal{width:min(100%,420px);background:white;padding:24px;border-radius:22px;box-shadow:var(--shadow)}.modal h2{margin-bottom:14px}.modal-actions{display:flex;gap:8px;margin-top:12px}.modal-actions button{flex:1}
 .empty{color:var(--muted);text-align:center;padding:24px 12px;font-size:13px}
 
+/* Brand slogan */
+.brand .brand-slogan{font-size:14px;font-weight:850;letter-spacing:.6px;margin:7px 0 0;color:#fff}
+.auth .brand .brand-slogan{color:#fff}
+
 /* TuhoChat interface refresh */
 body{background:radial-gradient(ellipse at 12% 0%,#e8edf7 0,transparent 38%),var(--bg)}
 button,.person,.field{-webkit-tap-highlight-color:transparent}
@@ -426,7 +430,7 @@ body{background:linear-gradient(135deg,#edf4fc 0%,#f5f7fb 48%,#eaf1fa 100%);colo
 </head>
 <body>
 <div id="authView" class="shell"><section class="auth">
-<div class="brand"><h1>ТУХОЧАТ</h1><p>Общение без границ</p></div>
+<div class="brand"><h1>ТУХОЧАТ</h1><p class="brand-slogan">Жизнь ворам</p><p>Общение без границ</p></div>
 <h2>Добро пожаловать!</h2><p class="muted">Войди или создай аккаунт по логину и паролю.</p>
 <input id="login" class="field" autocomplete="username" placeholder="Логин (3–20 символов)">
 <input id="password" class="field" type="password" autocomplete="current-password" placeholder="Пароль (минимум 6 символов)">
