@@ -838,16 +838,15 @@ if($('messageStatus'))$('messageStatus').textContent='Проверяем лок�
  if($('messageStatus'))$('messageStatus').textContent='Запрашиваем историю с сервера Firestore…';
  let timer;
  try{
-  const serverPromise=getDocsFromServer(query(ref,orderBy('createdAt','desc'),limit(100)));
+  const serverPromise=getDocsFromServer(ref);
   const snap=await Promise.race([
    serverPromise,
    new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('Сервер Firestore не ответил за 12 секунд')),12000)})
   ]);
   if(activeChat!==id)return;
-  const docs=sortedDocs(snap);
-  if($('messageStatus'))$('messageStatus').textContent='Сервер ответил · загружено последних сообщений: '+snap.size;
-  renderMessages(id,docs);
-  if(!docs.length)$('messages').innerHTML='<div class="empty" style="margin:auto;text-align:center">Сообщений с датой создания пока нет.</div>';
+  const allDocs=sortedDocs(snap),docs=allDocs.slice(-100);
+  if($('messageStatus'))$('messageStatus').textContent='Сервер ответил · загружено сообщений: '+docs.length;
+  if(docs.length){renderMessages(id,docs)}else if(!snap.size){$('messages').innerHTML='<div class="empty" style="margin:auto;text-align:center">Пока нет сообщений. Напиши первым 👋</div>'}else if(!$('messages').querySelector('.msg-row')){renderMessages(id,allDocs)}
  }catch(e){
   if(activeChat===id){
    const reason=e?.code||e?.message||String(e);
