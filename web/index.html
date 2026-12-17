@@ -472,7 +472,7 @@ body.tuho-dark .notify-toggle.enabled{background:#183c5d!important;color:#8fc7ff
 .messages .bubble img{cursor:zoom-in;transition:transform .18s}
 .messages .bubble img:hover{transform:scale(1.015)}
 
-\n/* Installable app experience */\n.install-app-btn{font-weight:700!important;border:1px solid #dce7f5!important;color:#0077ff!important;background:#eef6ff!important;padding:8px 12px!important;white-space:nowrap}.install-app-btn:hover{background:#dfeeff!important}\n@media(max-width:720px){.install-app-btn{font-size:11px!important;padding:7px 9px!important}}\n</style>
+\n/* Installable app experience */\n.install-app-btn{font-weight:700!important;border:1px solid #dce7f5!important;color:#0077ff!important;background:#eef6ff!important;padding:8px 12px!important;white-space:nowrap}.install-app-btn:hover{background:#dfeeff!important}\n@media(max-width:720px){.install-app-btn{font-size:11px!important;padding:7px 9px!important}}\n\n/* Saved messages */\n.save-message-action.saved{color:#0877ff;font-weight:800}.chat-tools-bar #openSavedMessages{font-weight:750;color:#0877ff}\n.saved-message{padding:12px;border:1px solid var(--line);border-radius:14px;margin:9px 0;background:var(--bg)}.saved-message p{margin:5px 0 10px;overflow-wrap:anywhere}.saved-message small{color:var(--muted)}.saved-message .saved-actions{display:flex;gap:8px;flex-wrap:wrap}.saved-message .btn{padding:8px 11px;font-size:13px}\n</style>
 </head>
 <body>
 <div id="authView" class="shell"><section class="auth">
@@ -592,9 +592,10 @@ function renderMessages(chatId,docs){
   if(m.text)content+='<div>'+safe(m.text)+'</div>';
   if(m.imageUrl)content+='<img src="'+safe(m.imageUrl)+'" alt="Фото">';
   if(m.voiceUrl)content+='<audio controls preload="none" src="'+safe(m.voiceUrl)+'"></audio>';
-  row.innerHTML='<div class="bubble">'+content+'</div><div class="msg-meta">'+(m.createdAt?.toDate?m.createdAt.toDate().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):'')+'</div><div class="reactions" id="r-'+d.id+'"></div><div class="reactions">'+['❤️','👍','😂','😮'].map(e=>'<button class="react-btn" data-e="'+e+'">'+e+'</button>').join('')+'</div><div class="msg-actions"><button class="reply-action" type="button">↩ Ответить</button>'+'<button class="forward-action" type="button">↗ Переслать</button>'+(mine?'<button class="delete-action" type="button">Удалить</button>':'')+'</div>';
+  row.innerHTML='<div class="bubble">'+content+'</div><div class="msg-meta">'+(m.createdAt?.toDate?m.createdAt.toDate().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):'')+'</div><div class="reactions" id="r-'+d.id+'"></div><div class="reactions">'+['❤️','👍','😂','😮'].map(e=>'<button class="react-btn" data-e="'+e+'">'+e+'</button>').join('')+'</div><div class="msg-actions"><button class="reply-action" type="button">↩ Ответить</button>'+'<button class="forward-action" type="button">↗ Переслать</button>'+'<button class="save-message-action" type="button" title="В избранное">☆ Сохранить</button>'+(mine?'<button class="delete-action" type="button">Удалить</button>':'')+'</div>';
   row.querySelectorAll('.react-btn').forEach(btn=>btn.onclick=()=>setDoc(doc(db,'chats',chatId,'messages',d.id,'reactions',currentUser.uid),{uid:currentUser.uid,emoji:btn.dataset.e,createdAt:serverTimestamp()}));
   row.querySelector('.forward-action').onclick=()=>forwardMessage({text:m.text||'',imageUrl:m.imageUrl||'',voiceUrl:m.voiceUrl||'',senderName:mine?'Вы':$('chatName').textContent},chatId);
+  const saveBtn=row.querySelector('.save-message-action');const saved=isMessageSaved(chatId,d.id);saveBtn.textContent=saved?'★ В избранном':'☆ Сохранить';saveBtn.classList.toggle('saved',saved);saveBtn.onclick=()=>{const now=toggleSavedMessage({chatId,messageId:d.id,text:m.text||'',imageUrl:m.imageUrl||'',voiceUrl:m.voiceUrl||'',senderId:m.senderId,chatName:$('chatName').textContent,savedAt:Date.now()});saveBtn.textContent=now?'★ В избранном':'☆ Сохранить';saveBtn.classList.toggle('saved',now);toast(now?'Добавлено в избранное':'Удалено из избранного')};
   row.querySelector('.reply-action').onclick=()=>{const txt=m.text||(m.imageUrl?'📷 Фото':m.voiceUrl?'🎙 Голосовое':'Сообщение');replyDraft={id:d.id,text:txt,name:mine?'Вы':$('chatName').textContent};$('replyName').textContent='Ответ: '+replyDraft.name;$('replyText').textContent=txt;$('replyPreview').classList.add('show');$('messageInput').focus()};
   const del=row.querySelector('.delete-action');if(del)del.onclick=async()=>{if(!confirm('Удалить это сообщение?'))return;del.disabled=true;try{await deleteDoc(doc(db,'chats',chatId,'messages',d.id));toast('Сообщение удалено')}catch(e){toast('Не удалось удалить: '+e.message,true);del.disabled=false}};
   row.querySelector('.bubble').oncontextmenu=e=>{e.preventDefault();if(mine&&confirm('Удалить своё сообщение?'))deleteDoc(doc(db,'chats',chatId,'messages',d.id))};
@@ -621,9 +622,10 @@ let messageSearchTerm='';
 function ensureChatTools(){
  const view=$('chatView');if(!view||view.querySelector('.chat-tools-bar'))return;
  const head=view.querySelector('.chat-head');
- head.insertAdjacentHTML('afterend','<div class="chat-tools-bar"><button id="toggleChatSearch" type="button">⌕ Поиск в переписке</button><button id="jumpLatest" type="button">↓ К последним</button></div><div id="chatSearchPanel" class="chat-search"><input id="chatSearchInput" class="field" placeholder="Найти сообщение…"><span id="chatSearchCount" class="chat-search-count"></span><button id="closeChatSearch" type="button">Закрыть</button></div>');
+ head.insertAdjacentHTML('afterend','<div class="chat-tools-bar"><button id="toggleChatSearch" type="button">⌕ Поиск в переписке</button><button id="jumpLatest" type="button">↓ К последним</button><button id="openSavedMessages" type="button">★ Избранное</button></div><div id="chatSearchPanel" class="chat-search"><input id="chatSearchInput" class="field" placeholder="Найти сообщение…"><span id="chatSearchCount" class="chat-search-count"></span><button id="closeChatSearch" type="button">Закрыть</button></div>');
  const scroll=document.createElement('button');scroll.className='scroll-latest';scroll.id='scrollLatest';scroll.type='button';scroll.textContent='↓';scroll.title='К последним сообщениям';view.append(scroll);
  $('toggleChatSearch').onclick=()=>{$('chatSearchPanel').classList.toggle('show');if($('chatSearchPanel').classList.contains('show'))$('chatSearchInput').focus()};
+ $('openSavedMessages').onclick=openSavedMessages;
  $('closeChatSearch').onclick=()=>{$('chatSearchPanel').classList.remove('show');$('chatSearchInput').value='';messageSearchTerm='';filterVisibleMessages()};
  $('chatSearchInput').oninput=e=>{messageSearchTerm=e.target.value.trim().toLocaleLowerCase('ru');filterVisibleMessages()};
  $('jumpLatest').onclick=()=>{$('messages').scrollTo({top:$('messages').scrollHeight,behavior:'smooth'})};
@@ -722,5 +724,15 @@ document.addEventListener('click',e=>{const image=e.target.closest('.bubble img'
  window.addEventListener('appinstalled',()=>{installPrompt=null;hide()});
  if('serviceWorker'in navigator&&/^https?:$/.test(location.protocol))window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(err=>console.warn('TuhoChat offline shell unavailable',err)));
 })();
+</script>
+
+<script>
+/* Personal Saved Messages — private to this browser profile */
+function savedMessagesKey(){return 'tuhochat-saved-'+(currentUser?.uid||'guest')}
+function readSavedMessages(){try{return JSON.parse(localStorage.getItem(savedMessagesKey())||'[]')}catch{return []}}
+function writeSavedMessages(items){try{localStorage.setItem(savedMessagesKey(),JSON.stringify(items));return true}catch(e){toast('Не удалось сохранить: память браузера заполнена',true);return false}}
+function isMessageSaved(chatId,messageId){return readSavedMessages().some(x=>x.chatId===chatId&&x.messageId===messageId)}
+function toggleSavedMessage(item){const list=readSavedMessages(),i=list.findIndex(x=>x.chatId===item.chatId&&x.messageId===item.messageId);if(i>=0){list.splice(i,1);writeSavedMessages(list);return false}list.unshift(item);if(!writeSavedMessages(list))return false;return true}
+function openSavedMessages(){const items=readSavedMessages();const body=items.length?items.map((x,i)=>'<div class="saved-message"><small>'+safe(x.chatName||'Переписка')+' · '+new Date(x.savedAt||Date.now()).toLocaleString('ru-RU')+'</small><p>'+safe(x.text||(x.imageUrl?'📷 Фотография':x.voiceUrl?'🎙 Голосовое сообщение':'Сообщение'))+'</p><div class="saved-actions"><button class="btn" type="button" data-open-saved="'+i+'">Открыть переписку</button><button class="btn secondary" type="button" data-remove-saved="'+i+'">Убрать</button></div></div>').join(''):'<div class="empty">Здесь будут сообщения, которые ты сохранишь звёздочкой ★</div>';showModal('★ Избранные сообщения',body);document.querySelectorAll('[data-open-saved]').forEach(b=>b.onclick=()=>{const item=readSavedMessages()[Number(b.dataset.openSaved)],chat=(window.chatRows||[]).find(x=>x.id===item?.chatId);if(!chat){toast('Эта переписка пока недоступна',true);return} $('modalRoot').innerHTML='';openChat(chat.id,chat.other,chat.p,chat);setTimeout(()=>{const row=[...$('messages').querySelectorAll('.msg-row')].find(el=>el.querySelector('.save-message-action')?.textContent.includes('В избранном'));if(row)row.scrollIntoView({behavior:'smooth',block:'center'})},500)});document.querySelectorAll('[data-remove-saved]').forEach(b=>b.onclick=()=>{const list=readSavedMessages();list.splice(Number(b.dataset.removeSaved),1);writeSavedMessages(list);openSavedMessages()})}
 </script>
 </body></html>
