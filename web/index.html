@@ -741,30 +741,42 @@ unsubs.push(onSnapshot(doc(db,'chats',id),s=>{const data=s.data()||{},uid=data.t
 let firstMessageSnapshot=true;$('messages').innerHTML='<div class="empty" style="margin:auto;text-align:center">Загружаем сообщения…</div>';try{unsubs.push(onSnapshot(collection(db,'chats',id,'messages'),snap=>{if(activeChat!==id)return;if(!firstMessageSnapshot)snap.docChanges().filter(c=>c.type==='added').forEach(c=>notifyIncomingMessage(c.doc.data(),id));firstMessageSnapshot=false;const sorted=[...snap.docs].sort((a,b)=>{const av=a.data().createdAt?.toMillis?.()??a.data().createdAt?.seconds*1000??0,bv=b.data().createdAt?.toMillis?.()??b.data().createdAt?.seconds*1000??0;return av-bv});renderMessages(id,sorted);if(!sorted.length)$('messages').innerHTML='<div class="empty" style="margin:auto;text-align:center">Пока нет сообщений. Напиши первым 👋</div>';markChatRead(id)},err=>{console.error('TuhoChat messages listener failed:',err);if(activeChat===id)$('messages').innerHTML='<div class="empty" style="margin:auto;text-align:center;color:#c33">Не удалось загрузить сообщения.<br><small>'+safe(err.code||err.message||'Ошибка Firestore')+'</small><br><button class="btn secondary" id="retryMessages" style="margin-top:12px">Повторить</button></div>';const retry=$('retryMessages');if(retry)retry.onclick=()=>openChat(id,other,p,chatInfo)}))}catch(err){console.error('TuhoChat messages listener setup failed:',err);$('messages').innerHTML='<div class="empty" style="margin:auto;text-align:center;color:#c33">Ошибка подключения к сообщениям: '+safe(err.code||err.message||'Firestore')+'</div>'}
 $('messageInput').focus()}
 function renderMessages(chatId,docs){
- const area=$('messages'),near=area.scrollHeight-area.scrollTop-area.clientHeight<140;
- messageReactionUnsubs.forEach(f=>f());messageReactionUnsubs=[];area.innerHTML='';
+ const area=$('messages');
+ if(!area||activeChat!==chatId)return;
+ const near=area.scrollHeight-area.scrollTop-area.clientHeight<140;
+ messageReactionUnsubs.forEach(f=>{try{f()}catch(e){}});
+ messageReactionUnsubs=[];
+ area.innerHTML='';
  docs.forEach(d=>{
-  const m=d.data(),mine=m.senderId===currentUser.uid,row=document.createElement('div');
+  const m=d.data()||{},mine=m.senderId===currentUser.uid,row=document.createElement('div');
   row.className='msg-row'+(mine?' mine':'');row.dataset.messageId=d.id;
   let content='';
-  if(activeChatData?.isGroup&& !mine){const sender=activeChatData.profiles?.[m.senderId]||{};content+='<div class="group-sender">'+safe(sender.displayName||sender.username||'Участник')+'</div>'}
   if(m.forwardedFrom)content+='<div class="forwarded-label">↗ Переслано · '+safe(m.forwardedFrom.name||'')+'</div>';
   if(m.replyTo)content+='<div class="quoted-message"><b>'+safe(m.replyTo.name||'Ответ')+'</b><span>'+safe(m.replyTo.text||'Сообщение')+'</span></div>';
   if(m.text)content+='<div>'+safe(m.text)+'</div>';
   if(m.imageUrl)content+='<img src="'+safe(m.imageUrl)+'" alt="Фото">';
   if(m.voiceUrl)content+='<audio controls preload="none" src="'+safe(m.voiceUrl)+'"></audio>';
-  row.innerHTML='<div class="bubble">'+content+'</div><div class="msg-meta">'+(m.createdAt?.toDate?m.createdAt.toDate().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):'')+'</div><div class="reactions" id="r-'+d.id+'"></div><div class="reactions">'+['❤️','👍','😂','😮'].map(e=>'<button class="react-btn" data-e="'+e+'">'+e+'</button>').join('')+'</div><div class="msg-actions"><button class="reply-action" type="button">↩ Ответить</button>'+'<button class="forward-action" type="button">↗ Переслать</button>'+'<button class="save-message-action" type="button" title="В избранное">☆ Сохранить</button>'+(mine?'<button class="delete-action" type="button">Удалить</button>':'')+'</div>';
-  row.querySelectorAll('.react-btn').forEach(btn=>btn.onclick=()=>setDoc(doc(db,'chats',chatId,'messages',d.id,'reactions',currentUser.uid),{uid:currentUser.uid,emoji:btn.dataset.e,createdAt:serverTimestamp()}));
-  row.querySelector('.forward-action').onclick=()=>forwardMessage({text:m.text||'',imageUrl:m.imageUrl||'',voiceUrl:m.voiceUrl||'',senderName:mine?'Вы':$('chatName').textContent},chatId);
-  const saveBtn=row.querySelector('.save-message-action');const saved=isMessageSaved(chatId,d.id);saveBtn.textContent=saved?'★ В избранном':'☆ Сохранить';saveBtn.classList.toggle('saved',saved);saveBtn.onclick=()=>{const now=toggleSavedMessage({chatId,messageId:d.id,text:m.text||'',imageUrl:m.imageUrl||'',voiceUrl:m.voiceUrl||'',senderId:m.senderId,chatName:$('chatName').textContent,savedAt:Date.now()});saveBtn.textContent=now?'★ В избранном':'☆ Сохранить';saveBtn.classList.toggle('saved',now);toast(now?'Добавлено в избранное':'Удалено из избранного')};
-  row.querySelector('.reply-action').onclick=()=>{const txt=m.text||(m.imageUrl?'📷 Фото':m.voiceUrl?'🎙 Голосовое':'Сообщение');replyDraft={id:d.id,text:txt,name:mine?'Вы':$('chatName').textContent};$('replyName').textContent='Ответ: '+replyDraft.name;$('replyText').textContent=txt;$('replyPreview').classList.add('show');$('messageInput').focus()};
-  const del=row.querySelector('.delete-action');if(del)del.onclick=async()=>{if(!confirm('Удалить это сообщение?'))return;del.disabled=true;try{await deleteDoc(doc(db,'chats',chatId,'messages',d.id));toast('Сообщение удалено')}catch(e){toast('Не удалось удалить: '+e.message,true);del.disabled=false}};
-  row.querySelector('.bubble').oncontextmenu=e=>{e.preventDefault();if(mine&&confirm('Удалить своё сообщение?'))deleteDoc(doc(db,'chats',chatId,'messages',d.id))};
+  if(!content)content='<div>Сообщение</div>';
+  row.innerHTML='<div class="bubble">'+content+'</div><div class="msg-meta">'+(m.createdAt?.toDate?m.createdAt.toDate().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):'')+'</div><div class="reactions" data-reactions></div>';
+  // Сначала вставляем само сообщение: дополнительные функции не должны скрыть его при ошибке.
   area.append(row);
-  messageReactionUnsubs.push(onSnapshot(collection(db,'chats',chatId,'messages',d.id,'reactions'),rs=>{const r=row.querySelector('#r-'+d.id);if(r)r.innerHTML=rs.docs.map(x=>'<span class="reaction">'+safe(x.data().emoji)+'</span>').join('')}));
+  try{
+   const actions=document.createElement('div');actions.className='msg-actions';
+   actions.innerHTML='<button class="reply-action" type="button">↩ Ответить</button><button class="forward-action" type="button">↗ Переслать</button><button class="save-message-action" type="button">☆ Сохранить</button>'+(mine?'<button class="delete-action" type="button">Удалить</button>':'');
+   row.append(actions);
+   row.querySelector('.reply-action').onclick=()=>{const txt=m.text||(m.imageUrl?'📷 Фото':m.voiceUrl?'🎙 Голосовое':'Сообщение');replyDraft={id:d.id,text:txt,name:mine?'Вы':$('chatName').textContent};$('replyName').textContent='Ответ: '+replyDraft.name;$('replyText').textContent=txt;$('replyPreview').classList.add('show');$('messageInput').focus()};
+   row.querySelector('.forward-action').onclick=()=>forwardMessage({text:m.text||'',imageUrl:m.imageUrl||'',voiceUrl:m.voiceUrl||'',senderName:mine?'Вы':$('chatName').textContent},chatId);
+   const saveBtn=row.querySelector('.save-message-action');
+   const saved=isMessageSaved(chatId,d.id);saveBtn.textContent=saved?'★ В избранном':'☆ Сохранить';saveBtn.classList.toggle('saved',saved);
+   saveBtn.onclick=()=>{const now=toggleSavedMessage({chatId,messageId:d.id,text:m.text||'',imageUrl:m.imageUrl||'',voiceUrl:m.voiceUrl||'',senderId:m.senderId,chatName:$('chatName').textContent,savedAt:Date.now()});saveBtn.textContent=now?'★ В избранном':'☆ Сохранить';saveBtn.classList.toggle('saved',now)};
+   const del=row.querySelector('.delete-action');if(del)del.onclick=async()=>{if(!confirm('Удалить это сообщение?'))return;try{await deleteDoc(doc(db,'chats',chatId,'messages',d.id))}catch(e){toast('Не удалось удалить: '+e.message,true)}};
+   row.querySelector('.bubble').oncontextmenu=e=>{e.preventDefault();if(mine&&confirm('Удалить своё сообщение?'))deleteDoc(doc(db,'chats',chatId,'messages',d.id)).catch(err=>toast(err.message,true))};
+   row.querySelectorAll('.bubble').forEach(b=>{});
+   messageReactionUnsubs.push(onSnapshot(collection(db,'chats',chatId,'messages',d.id,'reactions'),rs=>{const target=row.querySelector('[data-reactions]');if(target)target.innerHTML=rs.docs.map(x=>'<span class="reaction">'+safe(x.data().emoji)+'</span>').join('')},err=>console.warn('Reaction listener:',err)));
+  }catch(e){console.error('Message extras failed; message remains visible:',e);const note=document.createElement('small');note.textContent='Некоторые действия сообщения недоступны';note.style.color='#c33';row.append(note)}
  });
  if(near)area.scrollTop=area.scrollHeight;
- filterVisibleMessages();
+ try{filterVisibleMessages()}catch(e){console.error('Message filter failed:',e)}
 }
 async function sendText(){const text=$('messageInput').value.trim(),chatId=activeChat;if(!text||!chatId||!currentUser)return;const button=$('sendBtn');button.disabled=true;try{const payload={senderId:currentUser.uid,text,createdAt:serverTimestamp()};if(replyDraft)payload.replyTo={id:replyDraft.id,text:replyDraft.text,name:replyDraft.name};await addDoc(collection(db,'chats',chatId,'messages'),payload);updateChatPreview(chatId,text);if(activeChat===chatId){$('messageInput').value='';try{localStorage.removeItem('tuhochat-draft-'+chatId)}catch{}clearReply()}await updateDoc(doc(db,'chats',chatId),{typingUid:null})}catch(e){toast('Ошибка отправки: '+e.message,true)}finally{button.disabled=false}}
 function clearReply(){replyDraft=null;$('replyPreview').classList.remove('show');$('replyName').textContent='Ответ';$('replyText').textContent=''}
