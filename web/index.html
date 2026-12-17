@@ -672,7 +672,7 @@ body.tuho-dark .saved-message{background:#1c2d40;border-color:#30465e}
 <main class="main">
 <div id="emptyState" class="welcome"><div class="symbol">💬</div><h2>Привет в TuhoChat!</h2><p class="muted">Найди друга и начни общаться.</p><button id="findFirst" class="btn">Найти пользователя</button></div>
 <section id="chatView" class="hidden" style="display:flex;flex-direction:column;min-height:0;height:100%">
-<header class="chat-head"><a id="backBtn" href="./" class="btn secondary" aria-label="Вернуться к списку чатов" title="Вернуться к списку чатов" style="padding:8px 11px;text-decoration:none;display:grid;place-items:center">←</a><img id="chatAvatar" class="avatar" alt=""><div class="who"><b id="chatName">Собеседник</b><small id="chatPresence"> </small></div><button id="chatProfileBtn" class="btn secondary chat-profile-btn" type="button" title="Открыть профиль">Профиль</button></header>
+<header class="chat-head"><button id="backBtn" type="button" class="btn secondary" aria-label="Вернуться к списку чатов" title="Вернуться к списку чатов" style="padding:8px 11px;display:grid;place-items:center">←</button><img id="chatAvatar" class="avatar" alt=""><div class="who"><b id="chatName">Собеседник</b><small id="chatPresence"> </small></div><button id="chatProfileBtn" class="btn secondary chat-profile-btn" type="button" title="Открыть профиль">Профиль</button></header>
 <div id="messageStatus" style="padding:6px 12px;text-align:center;font-size:12px;color:#f0b44c;background:rgba(20,35,52,.92)">Подключаем историю сообщений…</div>
 <div id="messages" class="messages"></div><div id="typing" class="typing"></div>
 <div class="composer"><div id="replyPreview" class="reply-preview"><div class="reply-copy"><b id="replyName">Ответ</b><span id="replyText"></span></div><button id="cancelReply" type="button" aria-label="Отменить ответ">×</button></div><div class="compose-line"><button id="emojiBtn" class="emoji-btn" type="button" title="Добавить эмодзи">☺</button><input id="messageInput" class="field" maxlength="4000" placeholder="Написать сообщение..."><button id="sendBtn" class="btn" title="Отправить">➤</button></div><div class="composer-extras"><span id="messageCounter">0 / 4000</span><button id="clearDraftBtn" type="button">Очистить</button><button id="enterModeBtn" type="button">↵ Enter: отправка</button><span class="quick-emojis"><button type="button" data-quick-emoji="❤️">❤️</button><button type="button" data-quick-emoji="😂">😂</button><button type="button" data-quick-emoji="🔥">🔥</button><button type="button" data-quick-emoji="👍">👍</button><button type="button" data-quick-emoji="🙏">🙏</button></span></div>
@@ -1245,6 +1245,16 @@ document.addEventListener('keydown',e=>{
 let backGuard=false;
 const pushChatState=()=>{if(innerWidth<=720&&!backGuard){history.pushState({tuhoChat:true},'','#chat');backGuard=true}};
 const originalPush=history.pushState.bind(history);
+// Кнопка «Назад» закрывает только переписку, не перезагружая страницу.
+document.getElementById('backBtn')?.addEventListener('click',e=>{
+ e.preventDefault();
+ if(innerWidth<=720&&backGuard&&location.hash==='#chat'){
+  history.back();
+ }else{
+  try{closeActiveChat()}catch(err){console.warn('Chat close failed:',err)}
+  backGuard=false;
+ }
+});
 window.addEventListener('popstate',()=>{const app=document.getElementById('appView');if(app?.classList.contains('mobile-chat')){try{closeActiveChat()}catch(e){console.warn('Browser back cleanup failed:',e)}app.classList.remove('mobile-chat');const view=document.getElementById('chatView');view?.classList.add('hidden');document.getElementById('emptyState')?.classList.remove('hidden');backGuard=false}});
 document.addEventListener('click',e=>{if(e.target.closest('#peopleList .person')&&innerWidth<=720)pushChatState()});
 
