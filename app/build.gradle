@@ -13,8 +13,8 @@ android {
         applicationId 'by.tuhovichat.app'
         minSdk 23
         targetSdk 35
-        versionCode 3
-        versionName '1.2'
+        versionCode 4
+        versionName '1.3'
     }
 
     compileOptions {
@@ -33,6 +33,5 @@ dependencies {
     implementation 'com.google.firebase:firebase-auth'
     implementation 'com.google.firebase:firebase-firestore'
 
-    // Исправление ошибки ContextCompat.registerReceiver
-    implementation 'androidx.core:core:1.17.0'
+    implementation 'androidx.core:core:1.15.0'
 }
