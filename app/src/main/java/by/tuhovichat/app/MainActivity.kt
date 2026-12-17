@@ -31,7 +31,6 @@ class MainActivity : Activity() {
 
     private lateinit var root: LinearLayout
 
-    private var verificationId: String? = null
     private var chatListener: ListenerRegistration? = null
     private var messagesListener: ListenerRegistration? = null
     private var chatMetaListener: ListenerRegistration? = null
@@ -225,105 +224,95 @@ class MainActivity : Activity() {
         )
     }
 
+    private fun authEmailForUsername(username: String): String {
+        return "${username.lowercase(java.util.Locale.ROOT)}@tuhochat.app"
+    }
+
+    private fun validUsername(username: String): Boolean {
+        return username.matches(Regex("[a-zA-Z0-9_.-]{3,20}"))
+    }
+
     private fun showLogin() {
         setupScreen("ТУХОЧАТ")
-
         addText("Добро пожаловать!", 23f)
-        addText("Войди в свой аккаунт по номеру телефона")
+        addText("Войди или зарегистрируйся по логину и паролю")
+        addText("Без номера телефона, SMS и подтверждения почты.", 14f)
 
-        val phone = addInput(
-            "+375XXXXXXXXX",
-            InputType.TYPE_CLASS_PHONE
-        )
-
-        val code = addInput(
-            "Код подтверждения",
-            InputType.TYPE_CLASS_NUMBER
-        )
+        val username = addInput("Логин (3–20 символов)")
+        val password = addInput("Пароль (минимум 6 символов)",
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+        val confirmPassword = addInput("Повтори пароль для регистрации",
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
 
         val status = TextView(this)
         status.setTextColor(navy)
         status.textSize = 14f
         root.addView(status)
 
-        addButton("Получить код") {
-            val number = phone.text.toString().trim()
-
-            if (!number.startsWith("+") || number.length < 10) {
-                status.text = "Проверьте номер телефона"
+        addButton("Зарегистрироваться") {
+            val name = username.text.toString().trim()
+            val pass = password.text.toString()
+            if (!validUsername(name)) {
+                status.text = "Логин: 3–20 символов, латинские буквы, цифры, точка, _ или -"
+                return@addButton
+            }
+            if (pass.length < 6) {
+                status.text = "Пароль должен быть не короче 6 символов"
+                return@addButton
+            }
+            if (pass != confirmPassword.text.toString()) {
+                status.text = "Пароли не совпадают"
                 return@addButton
             }
 
-            status.text = "Отправляем запрос..."
-
-            val options = PhoneAuthOptions.newBuilder(auth)
-                .setPhoneNumber(number)
-                .setTimeout(60L, TimeUnit.SECONDS)
-                .setActivity(this)
-                .setCallbacks(object :
-                    PhoneAuthProvider.OnVerificationStateChangedCallbacks() {
-
-                    override fun onVerificationCompleted(
-                        credential: PhoneAuthCredential
-                    ) {
-                        login(credential, status)
+            status.text = "Создаём аккаунт…"
+            auth.createUserWithEmailAndPassword(authEmailForUsername(name), pass)
+                .addOnCompleteListener { task ->
+                    if (task.isSuccessful) {
+                        pendingUsername = name.lowercase(java.util.Locale.ROOT)
+                        saveProfile()
+                    } else {
+                        status.text = when {
+                            task.exception?.message?.contains("already in use", true) == true ->
+                                "Этот логин уже занят. Выбери другой."
+                            else -> "Ошибка регистрации: ${task.exception?.localizedMessage ?: "проверь интернет"}"
+                        }
                     }
-
-                    override fun onVerificationFailed(e: FirebaseException) {
-                        status.text = "Ошибка: ${e.message}"
-                    }
-
-                    override fun onCodeSent(
-                        id: String,
-                        token: PhoneAuthProvider.ForceResendingToken
-                    ) {
-                        verificationId = id
-                        status.text = "Введите код подтверждения"
-                    }
-                })
-                .build()
-
-            PhoneAuthProvider.verifyPhoneNumber(options)
+                }
         }
 
-        addButton("Войти в ТУХОЧАТ") {
-            val id = verificationId
-            val sms = code.text.toString().trim()
-
-            if (id == null) {
-                status.text = "Сначала запросите код"
+        addButton("Войти") {
+            val name = username.text.toString().trim()
+            val pass = password.text.toString()
+            if (!validUsername(name)) {
+                status.text = "Введи корректный логин"
+                return@addButton
+            }
+            if (pass.isEmpty()) {
+                status.text = "Введи пароль"
                 return@addButton
             }
 
-            if (sms.isEmpty()) {
-                status.text = "Введите код"
-                return@addButton
-            }
-
-            try {
-                login(PhoneAuthProvider.getCredential(id, sms), status)
-            } catch (e: Exception) {
-                status.text = "Ошибка: ${e.message}"
-            }
+            status.text = "Входим…"
+            auth.signInWithEmailAndPassword(authEmailForUsername(name), pass)
+                .addOnCompleteListener { task ->
+                    if (task.isSuccessful) {
+                        pendingUsername = name.lowercase(java.util.Locale.ROOT)
+                        saveProfile()
+                    } else {
+                        status.text = "Не удалось войти. Проверь логин и пароль."
+                    }
+                }
         }
-    }
-
-    private fun login(
-        credential: PhoneAuthCredential,
-        status: TextView
-    ) {
-        auth.signInWithCredential(credential)
-            .addOnCompleteListener { task ->
-                if (task.isSuccessful) saveProfile()
-                else status.text = "Ошибка входа: ${task.exception?.message}"
-            }
     }
 
     private fun saveProfile() {
         val user = auth.currentUser ?: return
+        val username = pendingUsername ?: user.email?.substringBefore("@") ?: "user"
 
         val profile = hashMapOf<String, Any>(
             "uid" to user.uid,
+            "username" to username,
             "phoneNumber" to (user.phoneNumber ?: ""),
             "lastSeen" to FieldValue.serverTimestamp(),
             "isOnline" to true
@@ -332,32 +321,32 @@ class MainActivity : Activity() {
         db.collection("users").document(user.uid)
             .set(profile, SetOptions.merge())
             .addOnSuccessListener {
-                db.collection("publicProfiles")
-                    .document(user.uid)
-                    .get()
+                val publicRef = db.collection("publicProfiles").document(user.uid)
+                publicRef.get()
                     .addOnSuccessListener { existing ->
+                        val publicData = hashMapOf<String, Any>(
+                            "uid" to user.uid,
+                            "username" to username,
+                            "isOnline" to true
+                        )
                         if (!existing.exists()) {
-                            db.collection("publicProfiles")
-                                .document(user.uid)
-                                .set(
-                                    mapOf(
-                                        "uid" to user.uid,
-                                        "displayName" to "Пользователь",
-                                        "nameSearch" to "пользователь",
-                                        "isOnline" to true
-                                    )
-                                )
+                            publicData["displayName"] = username
+                            publicData["nameSearch"] = username.lowercase(java.util.Locale.ROOT)
                         }
+                        publicRef.set(publicData, SetOptions.merge())
+                            .addOnCompleteListener {
+                                pendingUsername = null
+                                showHome()
+                            }
+                    }
+                    .addOnFailureListener {
+                        pendingUsername = null
                         showHome()
                     }
-                    .addOnFailureListener { showHome() }
             }
             .addOnFailureListener {
-                Toast.makeText(
-                    this,
-                    "Ошибка профиля: ${it.message}",
-                    Toast.LENGTH_LONG
-                ).show()
+                Toast.makeText(this, "Ошибка профиля: ${it.message}", Toast.LENGTH_LONG).show()
+                pendingUsername = null
                 showHome()
             }
     }
@@ -368,7 +357,12 @@ class MainActivity : Activity() {
         setupScreen("ТУХОЧАТ")
 
         addText("Мой профиль", 22f)
-        addText("Номер: ${user.phoneNumber ?: "Не указан"}")
+        val currentLogin = user.email?.substringBefore("@")
+        addText(if (currentLogin != null) "Логин: $currentLogin" else "Аккаунт пока привязан к телефону")
+        if (user.email.isNullOrBlank()) {
+            addButton("Создать логин и пароль") { showLinkLoginDialog() }
+            addText("Привяжи логин до выхода из старого аккаунта, чтобы потом входить без SMS.", 13f)
+        }
 
         val profileImage = ImageView(this)
         profileImageView = profileImage
@@ -549,6 +543,51 @@ class MainActivity : Activity() {
             auth.signOut()
             showLogin()
         }
+    }
+
+    private fun showLinkLoginDialog() {
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), dp(4))
+        }
+        val usernameInput = EditText(this).apply {
+            hint = "Новый логин"
+            singleLine = true
+            inputType = InputType.TYPE_CLASS_TEXT
+        }
+        val passwordInput = EditText(this).apply {
+            hint = "Новый пароль (минимум 6 символов)"
+            singleLine = true
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        layout.addView(usernameInput)
+        layout.addView(passwordInput)
+
+        AlertDialog.Builder(this)
+            .setTitle("Переход на логин и пароль")
+            .setMessage("Твои переписки и ID сохранятся. Номер телефона больше не понадобится для входа.")
+            .setView(layout)
+            .setNegativeButton("Отмена", null)
+            .setPositiveButton("Привязать") { _, _ ->
+                val name = usernameInput.text.toString().trim()
+                val pass = passwordInput.text.toString()
+                if (!validUsername(name) || pass.length < 6) {
+                    Toast.makeText(this, "Проверь логин и пароль (пароль от 6 символов)", Toast.LENGTH_LONG).show()
+                    return@setPositiveButton
+                }
+                val credential = EmailAuthProvider.getCredential(authEmailForUsername(name), pass)
+                val user = auth.currentUser ?: return@setPositiveButton
+                user.linkWithCredential(credential)
+                    .addOnSuccessListener {
+                        pendingUsername = name.lowercase(java.util.Locale.ROOT)
+                        saveProfile()
+                        Toast.makeText(this, "Логин и пароль привязаны!", Toast.LENGTH_LONG).show()
+                    }
+                    .addOnFailureListener {
+                        Toast.makeText(this, "Не удалось привязать: ${it.localizedMessage}", Toast.LENGTH_LONG).show()
+                    }
+            }
+            .show()
     }
 
     private fun selectPhoto(target: String, chatId: String? = null) {
