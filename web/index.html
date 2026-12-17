@@ -935,14 +935,15 @@ $('logout').onclick=async()=>{await setPresence(false);await signOut(auth)};func
 window.tuhoCloseActiveChat=closeActiveChat;
 const backButton=document.getElementById('backBtn');
 if(backButton){
+ // На мобильных pointerup/touchend могут теряться из-за перехвата касания.
+ // Закрываем чат сразу при фактическом нажатии на саму кнопку.
  const returnToList=e=>{
-  if(e){e.preventDefault();e.stopImmediatePropagation()}
+  if(e){e.preventDefault();e.stopPropagation()}
   closeActiveChat();
  };
+ backButton.onpointerdown=returnToList;
  backButton.onclick=returnToList;
- backButton.addEventListener('pointerup',returnToList,{capture:true});
- backButton.addEventListener('touchend',returnToList,{capture:true,passive:false});
- backButton.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){returnToList(e)}});
+ backButton.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){returnToList(e)}};
 }
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&activeChat)closeActiveChat()});
 
