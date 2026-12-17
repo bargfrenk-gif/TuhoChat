@@ -1045,24 +1045,45 @@ function cleanup(){stopListeners();chatsUnsub?.();searchUnsub?.();if(currentUser
 /* Small quality-of-life interactions */
 
 /* Browser notifications: permission is requested only after a user tap. */
-function notifyIncomingMessage(message,chatId){
+async function notifyIncomingMessage(message,chatId){
  if(!message||message.senderId===currentUser?.uid||localStorage.getItem('tuhochat-notifications')!=='on')return;
  if(!('Notification'in window)||Notification.permission!=='granted')return;
  const row=(window.chatRows||[]).find(x=>x.id===chatId);
  const sender=row?.isGroup?(row.groupName||'Беседа'):(row?.p?.displayName||row?.p?.username||'Новое сообщение');
  const body=message.text||(message.imageUrl?'📷 Фото':message.voiceUrl?'🎙 Голосовое сообщение':'Новое сообщение');
- try{const n=new Notification('TuhoChat · '+sender,{body:String(body).slice(0,120),tag:'tuho-'+chatId});n.onclick=()=>{window.focus();n.close()}}catch(e){console.debug('Notification unavailable',e)}
+ try{
+  if('serviceWorker'in navigator){
+   const registration=await navigator.serviceWorker.ready;
+   await registration.showNotification('TuhoChat · '+sender,{body:String(body).slice(0,120),tag:'tuho-'+chatId,icon:'./icon.svg',data:{chatId}});
+  }else{
+   const n=new Notification('TuhoChat · '+sender,{body:String(body).slice(0,120),tag:'tuho-'+chatId});
+   n.onclick=()=>{window.focus();n.close()};
+  }
+ }catch(e){console.debug('Notification unavailable',e)}
 }
 $('notifyToggle').onclick=async()=>{
- if(!('Notification'in window)){toast('Браузер не поддерживает уведомления',true);return}
- if(Notification.permission==='denied'){toast('Разреши уведомления для сайта в настройках браузера',true);return}
+ const button=$('notifyToggle');
+ if(!window.isSecureContext){toast('Уведомления доступны только на защищённом HTTPS-сайте',true);return}
+ if(!('Notification'in window)){toast('Этот браузер не поддерживает уведомления',true);return}
+ if(!('serviceWorker'in navigator)){toast('Браузер не поддерживает системные уведомления',true);return}
+ if(Notification.permission==='denied'){toast('Уведомления запрещены. Разреши их для TuhoChat в настройках сайта браузера',true);return}
+ button.disabled=true;
  try{
+  const registration=await navigator.serviceWorker.register('./sw.js');
+  await navigator.serviceWorker.ready;
   const permission=Notification.permission==='granted'?'granted':await Notification.requestPermission();
-  if(permission==='granted'){localStorage.setItem('tuhochat-notifications','on');$('notifyToggle').classList.add('enabled');$('notifyToggle').textContent='🔔';$('notifyToggle').title='Уведомления включены';toast('Уведомления включены')}
-  else{localStorage.setItem('tuhochat-notifications','off');toast('Разрешение на уведомления не выдано',true)}
- }catch(e){toast('Не удалось включить уведомления',true)}
+  if(permission!=='granted'){localStorage.setItem('tuhochat-notifications','off');toast('Браузер не выдал разрешение на уведомления',true);return}
+  localStorage.setItem('tuhochat-notifications','on');
+  button.classList.add('enabled');button.textContent='🔔';button.title='Уведомления включены';button.setAttribute('aria-label','Уведомления включены');
+  toast('Уведомления подключены');
+ }catch(e){
+  console.error('Notification setup failed',e);
+  toast('Не удалось подключить уведомления: '+(e?.message||'ошибка браузера'),true);
+ }finally{button.disabled=false}
 };
-if(localStorage.getItem('tuhochat-notifications')==='on'){$('notifyToggle').classList.add('enabled');$('notifyToggle').title='Уведомления включены'}
+if(localStorage.getItem('tuhochat-notifications')==='on'){
+ $('notifyToggle').classList.add('enabled');$('notifyToggle').title='Уведомления включены';$('notifyToggle').setAttribute('aria-label','Уведомления включены');
+}
 document.addEventListener('click',e=>{
  const image=e.target.closest('.messages .bubble img');
  if(!image)return;
