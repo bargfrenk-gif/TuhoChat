@@ -1,36 +1,80 @@
-# This is a basic workflow to help you get started with Actions
-
 name: CI
-
-# Controls when the workflow will run
 on:
-  # Triggers the workflow on push or pull request events but only for the "main" branch
   push:
-    branches: [ "main" ]
+    branches: [main]
   pull_request:
-    branches: [ "main" ]
-
-  # Allows you to run this workflow manually from the Actions tab
+    branches: [main]
   workflow_dispatch:
-
-# A workflow run is made up of one or more jobs that can run sequentially or in parallel
+permissions:
+  contents: read
 jobs:
-  # This workflow contains a single job called "build"
-  build:
-    # The type of runner that the job will run on
+  validate:
     runs-on: ubuntu-latest
-
-    # Steps represent a sequence of tasks that will be executed as part of the job
     steps:
-      # Checks-out your repository under $GITHUB_WORKSPACE, so your job can access it
       - uses: actions/checkout@v4
-
-      # Runs a single command using the runners shell
-      - name: Run a one-line script
-        run: echo Hello, world!
-
-      # Runs a set of commands using the runners shell
-      - name: Run a multi-line script
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate web app HTML, scripts and manifest
         run: |
-          echo Add other actions to build,
-          echo test, and deploy your project.
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          import json, subprocess, sys
+
+          class Page(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.ids = []
+                  self.scripts = []
+                  self.current = None
+              def handle_starttag(self, tag, attrs):
+                  attrs = dict(attrs)
+                  if 'id' in attrs:
+                      self.ids.append(attrs['id'])
+                  if tag == 'script':
+                      self.current = {'type': attrs.get('type', ''), 'src': attrs.get('src'), 'body': ''}
+                      if self.current['src'] is None:
+                          self.scripts.append(self.current)
+              def handle_data(self, data):
+                  if self.current is not None and self.current['src'] is None:
+                      self.current['body'] += data
+              def handle_endtag(self, tag):
+                  if tag == 'script':
+                      self.current = None
+
+          html = Path('web/index.html').read_text(encoding='utf-8')
+          page = Page()
+          page.feed(html)
+          duplicates = sorted({x for x in page.ids if page.ids.count(x) > 1})
+          if duplicates:
+              raise SystemExit('Duplicate HTML ids: ' + ', '.join(duplicates))
+
+          required = {'authStatus','notifyToggle','profileBtn','editProfileBtn','backBtn','themeToggle','chatView','emptyState','peopleList','messageInput','sendBtn'}
+          missing = sorted(required - set(page.ids))
+          if missing:
+              raise SystemExit('Required UI elements missing: ' + ', '.join(missing))
+
+          for i, script in enumerate(page.scripts, 1):
+              code = script['body'].strip()
+              if not code:
+                  continue
+              if script['type'] == 'importmap':
+                  json.loads(code)
+                  continue
+              args = ['node', '--check']
+              if script['type'] == 'module':
+                  args += ['--input-type=module']
+              result = subprocess.run(args, input=code, text=True, capture_output=True)
+              if result.returncode:
+                  print(result.stderr)
+                  raise SystemExit(f'Inline script {i} has a JavaScript syntax error')
+
+          sw = subprocess.run(['node', '--check'], input=Path('web/sw.js').read_text(encoding='utf-8'), text=True, capture_output=True)
+          if sw.returncode:
+              print(sw.stderr)
+              raise SystemExit('Service worker has a JavaScript syntax error')
+
+          json.loads(Path('web/manifest.webmanifest').read_text(encoding='utf-8'))
+          print(f'Validated {len(page.ids)} HTML ids, {len(page.scripts)} inline scripts, service worker and manifest.')
+          PY
