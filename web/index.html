@@ -1516,4 +1516,59 @@ body .msg-actions button{background:#203247!important;color:#d7e4f2!important;bo
 }
 </style>
 </style>
+
+<style id="tuho-mobile-header-controls-fix">
+/* Keep chat navigation and conversation tools above the scrolling message layer. */
+@media(max-width:720px){
+  #appView.mobile-chat{position:relative;isolation:isolate}
+  #appView.mobile-chat>.topbar{
+    position:relative!important;z-index:100!important;
+    grid-row:1!important;grid-column:1!important;
+    pointer-events:auto!important;overflow:visible!important
+  }
+  #appView.mobile-chat>.main{
+    position:relative!important;z-index:2!important;
+    grid-row:2!important;grid-column:1!important;
+    min-height:0!important;overflow:hidden!important
+  }
+  #appView.mobile-chat #chatView{
+    position:relative!important;isolation:isolate!important;
+    min-height:0!important;overflow:hidden!important
+  }
+  #appView.mobile-chat .chat-head{
+    position:relative!important;z-index:40!important;
+    flex:0 0 auto!important;pointer-events:auto!important
+  }
+  #appView.mobile-chat #backBtn{
+    position:relative!important;z-index:60!important;
+    flex:0 0 44px!important;min-width:44px!important;min-height:44px!important;
+    display:grid!important;place-items:center!important;
+    pointer-events:auto!important;touch-action:manipulation!important
+  }
+  #appView.mobile-chat .chat-head button,
+  #appView.mobile-chat .chat-tools-bar,
+  #appView.mobile-chat .chat-tools-bar button,
+  #appView.mobile-chat .topbar button{
+    pointer-events:auto!important;touch-action:manipulation!important
+  }
+  #appView.mobile-chat .chat-tools-bar{
+    position:relative!important;z-index:35!important;
+    flex:0 0 auto!important;min-height:42px!important;
+    overflow-x:auto!important;overflow-y:hidden!important;
+    isolation:isolate!important
+  }
+  #appView.mobile-chat #chatSearchPanel{
+    position:relative!important;z-index:34!important;flex:0 0 auto!important
+  }
+  #appView.mobile-chat #messageStatus{position:relative!important;z-index:2!important;flex:0 0 auto!important}
+  #appView.mobile-chat #messages{
+    position:relative!important;z-index:1!important;
+    flex:1 1 0!important;min-height:0!important;
+    pointer-events:auto!important;overscroll-behavior:contain
+  }
+  #appView.mobile-chat .composer{
+    position:relative!important;z-index:30!important;flex:0 0 auto!important
+  }
+}
+</style>
 </body></html>
