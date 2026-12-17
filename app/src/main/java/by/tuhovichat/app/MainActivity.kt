@@ -380,7 +380,44 @@ class MainActivity : Activity() {
         profileImage.scaleType = ImageView.ScaleType.CENTER_CROP
         profileImage.background = rounded(lightBlue, 24)
         profileImage.clipToOutline = true
-        profileImage.contentDescription = "Фотография профиля"
+        profileImage.contentDescription = "Открыть мой профиль"
+        profileImage.isClickable = true
+        profileImage.setOnClickListener {
+            val current = auth.currentUser
+            if (current == null) return@setOnClickListener
+
+            db.collection("publicProfiles").document(current.uid).get()
+                .addOnSuccessListener { profile ->
+                    val name = profile.getString("displayName")
+                        ?: profile.getString("username")
+                        ?: "Пользователь"
+                    val login = profile.getString("username")
+                        ?: current.email?.substringBefore("@").orEmpty()
+                    val bio = profile.getString("bio")?.takeIf { it.isNotBlank() }
+                    val details = buildString {
+                        append(name)
+                        if (login.isNotBlank()) append("\\n@$login")
+                        if (bio != null) append("\\n\\n$bio")
+                        append("\\n\\nID: ${current.uid}")
+                    }
+
+                    AlertDialog.Builder(this)
+                        .setTitle("Мой профиль")
+                        .setMessage(details)
+                        .setPositiveButton("Изменить фото") { _, _ ->
+                            selectPhoto("avatar")
+                        }
+                        .setNegativeButton("Закрыть", null)
+                        .show()
+                }
+                .addOnFailureListener { error ->
+                    Toast.makeText(
+                        this,
+                        "Не удалось открыть профиль: ${error.localizedMessage}",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+        }
 
         root.addView(profileImage)
 
