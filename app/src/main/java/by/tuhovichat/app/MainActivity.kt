@@ -28,11 +28,8 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        if (auth.currentUser != null) {
-            showHome()
-        } else {
-            showLogin()
-        }
+        if (auth.currentUser != null) showHome()
+        else showLogin()
     }
 
     private fun setupScreen(title: String) {
@@ -93,15 +90,8 @@ class MainActivity : Activity() {
         addText("Добро пожаловать!", 20f)
         addText("Вход по номеру телефона")
 
-        val phone = addInput(
-            "+375XXXXXXXXX",
-            InputType.TYPE_CLASS_PHONE
-        )
-
-        val code = addInput(
-            "SMS-код",
-            InputType.TYPE_CLASS_NUMBER
-        )
+        val phone = addInput("+375XXXXXXXXX", InputType.TYPE_CLASS_PHONE)
+        val code = addInput("SMS-код", InputType.TYPE_CLASS_NUMBER)
 
         val status = TextView(this)
         status.setTextColor(navy)
@@ -130,9 +120,7 @@ class MainActivity : Activity() {
                         login(credential, status)
                     }
 
-                    override fun onVerificationFailed(
-                        e: FirebaseException
-                    ) {
+                    override fun onVerificationFailed(e: FirebaseException) {
                         status.text = "Ошибка: ${e.message}"
                     }
 
@@ -164,26 +152,18 @@ class MainActivity : Activity() {
             }
 
             try {
-                val credential =
-                    PhoneAuthProvider.getCredential(id, sms)
-                login(credential, status)
+                login(PhoneAuthProvider.getCredential(id, sms), status)
             } catch (e: Exception) {
                 status.text = "Ошибка: ${e.message}"
             }
         }
     }
 
-    private fun login(
-        credential: PhoneAuthCredential,
-        status: TextView
-    ) {
+    private fun login(credential: PhoneAuthCredential, status: TextView) {
         auth.signInWithCredential(credential)
             .addOnCompleteListener { task ->
-                if (task.isSuccessful) {
-                    saveProfile()
-                } else {
-                    status.text = "Ошибка входа: ${task.exception?.message}"
-                }
+                if (task.isSuccessful) saveProfile()
+                else status.text = "Ошибка входа: ${task.exception?.message}"
             }
     }
 
@@ -196,45 +176,87 @@ class MainActivity : Activity() {
             "lastSeen" to FieldValue.serverTimestamp()
         )
 
-        db.collection("users")
-            .document(user.uid)
+        db.collection("users").document(user.uid)
             .set(profile, SetOptions.merge())
             .addOnSuccessListener {
-                showHome()
+                db.collection("publicProfiles")
+                    .document(user.uid)
+                    .get()
+                    .addOnSuccessListener { existing ->
+                        if (!existing.exists()) {
+                            db.collection("publicProfiles")
+                                .document(user.uid)
+                                .set(
+                                    mapOf(
+                                        "uid" to user.uid,
+                                        "displayName" to "Пользователь",
+                                        "nameSearch" to "пользователь"
+                                    )
+                                )
+                        }
+                        showHome()
+                    }
+                    .addOnFailureListener { showHome() }
             }
             .addOnFailureListener {
-                Toast.makeText(
-                    this,
-                    "Ошибка профиля: ${it.message}",
-                    Toast.LENGTH_LONG
-                ).show()
+                Toast.makeText(this, "Ошибка профиля: ${it.message}", Toast.LENGTH_LONG).show()
                 showHome()
             }
     }
 
     private fun showHome() {
         val user = auth.currentUser ?: return
-
         setupScreen("ТУХОЧАТ")
 
-        addText("Мой профиль", 20f)
+        addText("Мой профиль", 21f)
         addText("Номер: ${user.phoneNumber ?: "Не указан"}")
+
+        val nameInput = addInput("Твоё имя")
+
+        db.collection("publicProfiles").document(user.uid)
+            .get()
+            .addOnSuccessListener { doc ->
+                nameInput.setText(doc.getString("displayName") ?: "")
+            }
+
+        addButton("Сохранить имя") {
+            val name = nameInput.text.toString().trim()
+
+            if (name.length < 2 || name.length > 30) {
+                Toast.makeText(this, "Имя должно содержать от 2 до 30 символов", Toast.LENGTH_SHORT).show()
+                return@addButton
+            }
+
+            db.collection("publicProfiles").document(user.uid)
+                .set(
+                    mapOf(
+                        "uid" to user.uid,
+                        "displayName" to name,
+                        "nameSearch" to name.lowercase()
+                    ),
+                    SetOptions.merge()
+                )
+                .addOnSuccessListener {
+                    Toast.makeText(this, "Имя сохранено!", Toast.LENGTH_SHORT).show()
+                }
+                .addOnFailureListener {
+                    Toast.makeText(this, "Ошибка: ${it.message}", Toast.LENGTH_LONG).show()
+                }
+        }
+
         addText("Мой ID:")
         addText(user.uid)
 
         addButton("Скопировать мой ID") {
-            val clipboard =
-                getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
-
+            val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
             clipboard.setPrimaryClip(
                 android.content.ClipData.newPlainText("UID", user.uid)
             )
-
             Toast.makeText(this, "ID скопирован", Toast.LENGTH_SHORT).show()
         }
 
-        addButton("Создать чат по ID пользователя") {
-            showCreateChat()
+        addButton("Найти пользователей") {
+            showSearch()
         }
 
         addText("Мои переписки", 21f)
@@ -248,11 +270,7 @@ class MainActivity : Activity() {
             .addSnapshotListener { snapshot, error ->
 
                 if (error != null) {
-                    Toast.makeText(
-                        this,
-                        "Ошибка чатов: ${error.message}",
-                        Toast.LENGTH_LONG
-                    ).show()
+                    Toast.makeText(this, "Ошибка чатов: ${error.message}", Toast.LENGTH_LONG).show()
                     return@addSnapshotListener
                 }
 
@@ -268,20 +286,24 @@ class MainActivity : Activity() {
                 }
 
                 documents.forEach { document ->
-                    val participants =
-                        document.get("participants") as? List<*>
-                            ?: emptyList<Any>()
+                    val participants = document.get("participants") as? List<*>
+                        ?: emptyList<Any>()
 
-                    val other = participants
-                        .filterIsInstance<String>()
-                        .firstOrNull { it != user.uid }
+                    val other = participants.filterIsInstance<String>()
+                        .firstOrNull { it != user.uid } ?: ""
 
-                    val button = Button(this)
-                    button.text = "Чат: ${other ?: document.id}"
-                    button.setOnClickListener {
-                        openChat(document.id, other ?: "")
-                    }
-                    chatList.addView(button)
+                    db.collection("publicProfiles").document(other)
+                        .get()
+                        .addOnSuccessListener { profile ->
+                            val name = profile.getString("displayName") ?: "Пользователь"
+
+                            val button = Button(this)
+                            button.text = name
+                            button.setOnClickListener {
+                                openChat(document.id, other)
+                            }
+                            chatList.addView(button)
+                        }
                 }
             }
 
@@ -291,51 +313,62 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun showCreateChat() {
-        setupScreen("Новый чат")
+    private fun showSearch() {
+        setupScreen("Поиск пользователей")
 
-        addText("Введи ID собеседника")
-        val idInput = addInput("ID пользователя")
+        addText("Введи имя собеседника")
+
+        val searchInput = addInput("Имя пользователя")
+
+        val results = LinearLayout(this)
+        results.orientation = LinearLayout.VERTICAL
+        root.addView(results)
 
         val status = TextView(this)
         status.setTextColor(navy)
         root.addView(status)
 
-        addButton("Создать переписку") {
+        addButton("Искать") {
+            val query = searchInput.text.toString().trim().lowercase()
             val myUid = auth.currentUser?.uid ?: return@addButton
-            val otherUid = idInput.text.toString().trim()
 
-            if (otherUid.isEmpty() || otherUid == myUid) {
-                status.text = "Введи ID другого пользователя"
+            if (query.length < 2) {
+                status.text = "Введи хотя бы 2 буквы"
                 return@addButton
             }
 
-            val participants = listOf(myUid, otherUid).sorted()
-            val chatId = participants.joinToString("_")
+            status.text = "Ищем..."
+            results.removeAllViews()
 
-            db.collection("users")
-                .document(otherUid)
+            db.collection("publicProfiles")
+                .whereGreaterThanOrEqualTo("nameSearch", query)
+                .whereLessThanOrEqualTo("nameSearch", query + "\uf8ff")
+                .limit(20)
                 .get()
-                .addOnSuccessListener { profile ->
-                    if (!profile.exists()) {
-                        status.text = "Пользователь не найден"
-                        return@addOnSuccessListener
+                .addOnSuccessListener { snapshot ->
+                    results.removeAllViews()
+
+                    val found = snapshot.documents.filter {
+                        it.id != myUid
                     }
 
-                    val chat = hashMapOf(
-                        "participants" to participants,
-                        "createdAt" to FieldValue.serverTimestamp()
-                    )
+                    if (found.isEmpty()) {
+                        status.text = "Пользователи не найдены"
+                    } else {
+                        status.text = "Найдено: ${found.size}"
 
-                    db.collection("chats")
-                        .document(chatId)
-                        .set(chat, SetOptions.merge())
-                        .addOnSuccessListener {
-                            openChat(chatId, otherUid)
+                        found.forEach { profile ->
+                            val uid = profile.id
+                            val name = profile.getString("displayName") ?: "Пользователь"
+
+                            val button = Button(this)
+                            button.text = "$name\nОткрыть переписку"
+                            button.setOnClickListener {
+                                createChat(uid)
+                            }
+                            results.addView(button)
                         }
-                        .addOnFailureListener {
-                            status.text = "Ошибка: ${it.message}"
-                        }
+                    }
                 }
                 .addOnFailureListener {
                     status.text = "Ошибка поиска: ${it.message}"
@@ -347,10 +380,43 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun createChat(otherUid: String) {
+        val myUid = auth.currentUser?.uid ?: return
+
+        if (myUid == otherUid) return
+
+        val participants = listOf(myUid, otherUid).sorted()
+        val chatId = participants.joinToString("_")
+
+        val chat = hashMapOf<String, Any>(
+            "participants" to participants,
+            "createdAt" to FieldValue.serverTimestamp()
+        )
+
+        db.collection("chats").document(chatId)
+            .set(chat, SetOptions.merge())
+            .addOnSuccessListener {
+                openChat(chatId, otherUid)
+            }
+            .addOnFailureListener {
+                Toast.makeText(this, "Ошибка создания чата: ${it.message}", Toast.LENGTH_LONG).show()
+            }
+    }
+
     private fun openChat(chatId: String, otherUid: String) {
         setupScreen("Переписка")
 
-        addText("Собеседник: $otherUid")
+        val name = TextView(this)
+        name.text = "Загрузка собеседника..."
+        name.textSize = 17f
+        name.setTextColor(navy)
+        root.addView(name)
+
+        db.collection("publicProfiles").document(otherUid)
+            .get()
+            .addOnSuccessListener {
+                name.text = "Собеседник: ${it.getString("displayName") ?: "Пользователь"}"
+            }
 
         val messages = LinearLayout(this)
         messages.orientation = LinearLayout.VERTICAL
@@ -370,19 +436,12 @@ class MainActivity : Activity() {
                 "createdAt" to FieldValue.serverTimestamp()
             )
 
-            db.collection("chats")
-                .document(chatId)
+            db.collection("chats").document(chatId)
                 .collection("messages")
                 .add(message)
-                .addOnSuccessListener {
-                    input.text.clear()
-                }
+                .addOnSuccessListener { input.text.clear() }
                 .addOnFailureListener {
-                    Toast.makeText(
-                        this,
-                        "Ошибка отправки: ${it.message}",
-                        Toast.LENGTH_LONG
-                    ).show()
+                    Toast.makeText(this, "Ошибка отправки: ${it.message}", Toast.LENGTH_LONG).show()
                 }
         }
 
@@ -397,11 +456,7 @@ class MainActivity : Activity() {
             .addSnapshotListener { snapshot, error ->
 
                 if (error != null) {
-                    Toast.makeText(
-                        this,
-                        "Ошибка сообщений: ${error.message}",
-                        Toast.LENGTH_LONG
-                    ).show()
+                    Toast.makeText(this, "Ошибка сообщений: ${error.message}", Toast.LENGTH_LONG).show()
                     return@addSnapshotListener
                 }
 
@@ -412,11 +467,8 @@ class MainActivity : Activity() {
                     val text = document.getString("text") ?: ""
 
                     val line = TextView(this)
-                    line.text = if (sender == auth.currentUser?.uid) {
-                        "Я: $text"
-                    } else {
-                        "Собеседник: $text"
-                    }
+                    line.text = if (sender == auth.currentUser?.uid) "Я: $text"
+                    else "Собеседник: $text"
 
                     line.textSize = 16f
                     line.setTextColor(Color.BLACK)
