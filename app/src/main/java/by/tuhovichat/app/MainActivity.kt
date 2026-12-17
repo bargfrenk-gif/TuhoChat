@@ -4,8 +4,11 @@ package by.tuhovichat.app
 import android.app.Activity
 import android.os.Bundle
 import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.ViewGroup
+import android.view.View
 import android.widget.*
 import android.text.InputType
 import android.content.Intent
@@ -35,9 +38,26 @@ class MainActivity : Activity() {
 
     private val navy = Color.rgb(20, 33, 61)
     private val orange = Color.rgb(252, 163, 17)
+    private val background = Color.rgb(244, 246, 251)
+    private val lightBlue = Color.rgb(232, 238, 249)
+    private val textColor = Color.rgb(35, 43, 59)
+
+    private fun dp(value: Int): Int {
+        return (value * resources.displayMetrics.density).toInt()
+    }
+
+    private fun rounded(color: Int, radius: Int = 18): GradientDrawable {
+        return GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = dp(radius).toFloat()
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        window.statusBarColor = navy
+        window.navigationBarColor = navy
 
         if (auth.currentUser != null) showHome()
         else showLogin()
@@ -48,35 +68,62 @@ class MainActivity : Activity() {
         messagesListener?.remove()
 
         val scroll = ScrollView(this)
-        scroll.clipToPadding = false
         scroll.isFillViewport = true
+        scroll.clipToPadding = false
 
         root = LinearLayout(this)
         root.orientation = LinearLayout.VERTICAL
-
-        // Увеличенные отступы сверху и снизу
-        root.setPadding(24, 65, 24, 100)
-        root.setBackgroundColor(Color.WHITE)
+        root.setPadding(dp(18), dp(35), dp(18), dp(55))
+        root.setBackgroundColor(background)
 
         scroll.addView(root)
         setContentView(scroll)
 
+        val header = LinearLayout(this)
+        header.orientation = LinearLayout.VERTICAL
+        header.gravity = Gravity.CENTER
+        header.setPadding(dp(16), dp(24), dp(16), dp(24))
+        header.background = rounded(navy, 24)
+
         val heading = TextView(this)
         heading.text = title
         heading.textSize = 27f
-        heading.setTextColor(navy)
+        heading.setTypeface(null, Typeface.BOLD)
+        heading.setTextColor(Color.WHITE)
         heading.gravity = Gravity.CENTER
-        heading.setPadding(0, 20, 0, 30)
 
-        root.addView(heading)
+        val subtitle = TextView(this)
+        subtitle.text = "Общение без границ"
+        subtitle.textSize = 13f
+        subtitle.setTextColor(orange)
+        subtitle.gravity = Gravity.CENTER
+        subtitle.setPadding(0, dp(7), 0, 0)
+
+        header.addView(heading)
+        header.addView(subtitle)
+
+        root.addView(
+            header,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                bottomMargin = dp(22)
+            }
+        )
     }
 
     private fun addText(text: String, size: Float = 16f) {
         val view = TextView(this)
         view.text = text
         view.textSize = size
-        view.setTextColor(Color.BLACK)
-        view.setPadding(4, 12, 4, 12)
+        view.setTextColor(textColor)
+        view.setPadding(dp(5), dp(10), dp(5), dp(10))
+
+        if (size >= 20f) {
+            view.setTypeface(null, Typeface.BOLD)
+        }
+
         root.addView(view)
     }
 
@@ -88,7 +135,22 @@ class MainActivity : Activity() {
         input.hint = hint
         input.inputType = type
         input.setSingleLine(true)
-        root.addView(input)
+        input.textSize = 16f
+        input.setTextColor(textColor)
+        input.setHintTextColor(Color.GRAY)
+        input.setPadding(dp(16), dp(12), dp(16), dp(12))
+        input.background = rounded(Color.WHITE, 15)
+
+        root.addView(
+            input,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                bottomMargin = dp(12)
+            }
+        )
+
         return input
     }
 
@@ -96,25 +158,48 @@ class MainActivity : Activity() {
         val button = Button(this)
         button.text = text
         button.setTextColor(Color.WHITE)
-        button.setBackgroundColor(navy)
+        button.textSize = 14f
+        button.setTypeface(null, Typeface.BOLD)
+        button.isAllCaps = false
+        button.background = rounded(navy, 16)
+        button.setPadding(dp(12), dp(8), dp(12), dp(8))
+        button.elevation = dp(3).toFloat()
         button.setOnClickListener { action() }
-        root.addView(button)
+
+        root.addView(
+            button,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(54)
+            ).apply {
+                topMargin = dp(5)
+                bottomMargin = dp(9)
+            }
+        )
     }
 
     private fun showLogin() {
         setupScreen("ТУХОЧАТ")
 
-        addText("Добро пожаловать!", 20f)
-        addText("Вход по номеру телефона")
+        addText("Добро пожаловать!", 23f)
+        addText("Войди в свой аккаунт по номеру телефона")
 
-        val phone = addInput("+375XXXXXXXXX", InputType.TYPE_CLASS_PHONE)
-        val code = addInput("SMS-код", InputType.TYPE_CLASS_NUMBER)
+        val phone = addInput(
+            "+375XXXXXXXXX",
+            InputType.TYPE_CLASS_PHONE
+        )
+
+        val code = addInput(
+            "Код подтверждения",
+            InputType.TYPE_CLASS_NUMBER
+        )
 
         val status = TextView(this)
         status.setTextColor(navy)
+        status.textSize = 14f
         root.addView(status)
 
-        addButton("Получить SMS-код") {
+        addButton("Получить код") {
             val number = phone.text.toString().trim()
 
             if (!number.startsWith("+") || number.length < 10) {
@@ -146,7 +231,7 @@ class MainActivity : Activity() {
                         token: PhoneAuthProvider.ForceResendingToken
                     ) {
                         verificationId = id
-                        status.text = "Код отправлен. Введите его."
+                        status.text = "Введите код подтверждения"
                     }
                 })
                 .build()
@@ -154,12 +239,12 @@ class MainActivity : Activity() {
             PhoneAuthProvider.verifyPhoneNumber(options)
         }
 
-        addButton("Подтвердить код и войти") {
+        addButton("Войти в ТУХОЧАТ") {
             val id = verificationId
             val sms = code.text.toString().trim()
 
             if (id == null) {
-                status.text = "Сначала запросите SMS-код"
+                status.text = "Сначала запросите код"
                 return@addButton
             }
 
@@ -233,22 +318,24 @@ class MainActivity : Activity() {
 
         setupScreen("ТУХОЧАТ")
 
-        addText("Мой профиль", 21f)
+        addText("Мой профиль", 22f)
         addText("Номер: ${user.phoneNumber ?: "Не указан"}")
 
         val profileImage = ImageView(this)
         profileImageView = profileImage
 
         profileImage.layoutParams = LinearLayout.LayoutParams(
-            170,
-            170
+            dp(145),
+            dp(145)
         ).apply {
             gravity = Gravity.CENTER
-            bottomMargin = 12
+            topMargin = dp(8)
+            bottomMargin = dp(15)
         }
 
         profileImage.scaleType = ImageView.ScaleType.CENTER_CROP
-        profileImage.setBackgroundColor(Color.LTGRAY)
+        profileImage.background = rounded(lightBlue, 24)
+        profileImage.clipToOutline = true
         profileImage.contentDescription = "Фотография профиля"
 
         root.addView(profileImage)
@@ -264,9 +351,11 @@ class MainActivity : Activity() {
                 }
             }
 
-        addButton("Выбрать фото профиля") {
+        addButton("Изменить фото профиля") {
             selectPhoto("avatar")
         }
+
+        addText("Имя пользователя", 18f)
 
         val nameInput = addInput("Твоё имя")
 
@@ -313,8 +402,8 @@ class MainActivity : Activity() {
                 }
         }
 
-        addText("Мой ID:")
-        addText(user.uid)
+        addText("Мой ID", 18f)
+        addText(user.uid, 12f)
 
         addButton("Скопировать мой ID") {
             val clipboard =
@@ -335,7 +424,7 @@ class MainActivity : Activity() {
             showSearch()
         }
 
-        addText("Мои переписки", 21f)
+        addText("Мои переписки", 22f)
 
         val chatList = LinearLayout(this)
         chatList.orientation = LinearLayout.VERTICAL
@@ -360,8 +449,10 @@ class MainActivity : Activity() {
 
                 if (documents.isEmpty()) {
                     val empty = TextView(this)
-                    empty.text = "Пока нет переписок"
-                    empty.setTextColor(Color.DKGRAY)
+                    empty.text = "Здесь пока нет переписок"
+                    empty.textSize = 15f
+                    empty.setTextColor(Color.GRAY)
+                    empty.setPadding(dp(12), dp(18), dp(12), dp(18))
                     chatList.addView(empty)
                 }
 
@@ -381,13 +472,26 @@ class MainActivity : Activity() {
                                 profile.getString("displayName") ?: "Пользователь"
 
                             val button = Button(this)
-                            button.text = name
+                            button.text = "💬  $name"
+                            button.textSize = 16f
+                            button.isAllCaps = false
+                            button.gravity = Gravity.CENTER_VERTICAL
+                            button.setTextColor(navy)
+                            button.background = rounded(Color.WHITE, 16)
 
                             button.setOnClickListener {
                                 openChat(document.id, other)
                             }
 
-                            chatList.addView(button)
+                            chatList.addView(
+                                button,
+                                LinearLayout.LayoutParams(
+                                    ViewGroup.LayoutParams.MATCH_PARENT,
+                                    dp(58)
+                                ).apply {
+                                    bottomMargin = dp(8)
+                                }
+                            )
                         }
                 }
             }
@@ -432,9 +536,7 @@ class MainActivity : Activity() {
         }
 
         val uri: Uri = data?.data ?: return
-        val target = photoTarget
-
-        if (target == null) return
+        val target = photoTarget ?: return
 
         Toast.makeText(
             this,
@@ -457,7 +559,6 @@ class MainActivity : Activity() {
                 saveAvatar(imageUrl)
             } else if (target == "chat") {
                 val chatId = pendingChatId
-
                 if (chatId != null) {
                     sendChatImage(chatId, imageUrl)
                 }
@@ -527,9 +628,10 @@ class MainActivity : Activity() {
     }
 
     private fun showSearch() {
-        setupScreen("Поиск пользователей")
+        setupScreen("Поиск")
 
-        addText("Введи имя собеседника")
+        addText("Найди собеседника", 22f)
+        addText("Введи имя пользователя")
 
         val searchInput = addInput("Имя пользователя")
 
@@ -539,9 +641,10 @@ class MainActivity : Activity() {
 
         val status = TextView(this)
         status.setTextColor(navy)
+        status.textSize = 14f
         root.addView(status)
 
-        addButton("Искать") {
+        addButton("Искать пользователей") {
             val query = searchInput.text.toString().trim().lowercase()
             val myUid = auth.currentUser?.uid ?: return@addButton
 
@@ -576,13 +679,25 @@ class MainActivity : Activity() {
                                 profile.getString("displayName") ?: "Пользователь"
 
                             val button = Button(this)
-                            button.text = "$name\nОткрыть переписку"
+                            button.text = "💬  $name"
+                            button.textSize = 15f
+                            button.isAllCaps = false
+                            button.setTextColor(navy)
+                            button.background = rounded(Color.WHITE, 16)
 
                             button.setOnClickListener {
                                 createChat(uid)
                             }
 
-                            results.addView(button)
+                            results.addView(
+                                button,
+                                LinearLayout.LayoutParams(
+                                    ViewGroup.LayoutParams.MATCH_PARENT,
+                                    dp(58)
+                                ).apply {
+                                    bottomMargin = dp(8)
+                                }
+                            )
                         }
                     }
                 }
@@ -624,12 +739,14 @@ class MainActivity : Activity() {
     }
 
     private fun openChat(chatId: String, otherUid: String) {
-        setupScreen("Переписка")
+        setupScreen("Сообщения")
 
         val name = TextView(this)
         name.text = "Загрузка собеседника..."
         name.textSize = 17f
+        name.setTypeface(null, Typeface.BOLD)
         name.setTextColor(navy)
+        name.setPadding(dp(8), dp(10), dp(8), dp(15))
         root.addView(name)
 
         db.collection("publicProfiles")
@@ -646,19 +763,19 @@ class MainActivity : Activity() {
 
         val input = addInput("Написать сообщение...")
 
-        addButton("Отправить фото") {
+        addButton("📷  Отправить фотографию") {
             selectPhoto("chat", chatId)
         }
 
-        addButton("Отправить") {
-            val text = input.text.toString().trim()
+        addButton("Отправить сообщение") {
+            val messageText = input.text.toString().trim()
             val user = auth.currentUser ?: return@addButton
 
-            if (text.isEmpty()) return@addButton
+            if (messageText.isEmpty()) return@addButton
 
             val message = hashMapOf<String, Any>(
                 "senderId" to user.uid,
-                "text" to text,
+                "text" to messageText,
                 "createdAt" to FieldValue.serverTimestamp()
             )
 
@@ -701,35 +818,53 @@ class MainActivity : Activity() {
 
                 snapshot?.documents?.forEach { document ->
                     val sender = document.getString("senderId") ?: ""
-                    val text = document.getString("text") ?: ""
+                    val messageText = document.getString("text") ?: ""
                     val imageUrl = document.getString("imageUrl")
+                    val mine = sender == auth.currentUser?.uid
 
-                    if (text.isNotBlank()) {
+                    if (messageText.isNotBlank()) {
                         val line = TextView(this)
 
-                        line.text =
-                            if (sender == auth.currentUser?.uid) "Я: $text"
-                            else "Собеседник: $text"
-
+                        line.text = messageText
                         line.textSize = 16f
-                        line.setTextColor(Color.BLACK)
-                        line.setPadding(8, 12, 8, 12)
+                        line.setTextColor(
+                            if (mine) Color.WHITE else textColor
+                        )
+                        line.setPadding(
+                            dp(15), dp(11), dp(15), dp(11)
+                        )
+                        line.background = rounded(
+                            if (mine) navy else Color.WHITE,
+                            18
+                        )
 
-                        messages.addView(line)
+                        val params = LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.WRAP_CONTENT,
+                            ViewGroup.LayoutParams.WRAP_CONTENT
+                        ).apply {
+                            gravity = if (mine) Gravity.END else Gravity.START
+                            setMargins(
+                                dp(3), dp(5), dp(3), dp(7)
+                            )
+                        }
+
+                        messages.addView(line, params)
                     }
 
                     if (!imageUrl.isNullOrBlank()) {
                         val image = ImageView(this)
 
                         image.layoutParams = LinearLayout.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                            230
+                            dp(250),
+                            dp(220)
                         ).apply {
-                            setMargins(4, 8, 4, 12)
+                            gravity = if (mine) Gravity.END else Gravity.START
+                            setMargins(dp(4), dp(8), dp(4), dp(12))
                         }
 
-                        image.scaleType = ImageView.ScaleType.CENTER_INSIDE
-                        image.setBackgroundColor(Color.LTGRAY)
+                        image.scaleType = ImageView.ScaleType.CENTER_CROP
+                        image.background = rounded(lightBlue, 18)
+                        image.clipToOutline = true
 
                         Glide.with(this)
                             .load(imageUrl)
