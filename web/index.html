@@ -57,11 +57,43 @@ h1{font-size:27px;letter-spacing:-.7px;margin:0;font-weight:780}
 .sheetrow{width:100%;height:52px;border:0;background:transparent;display:flex;align-items:center;gap:13px;text-align:left;border-radius:13px;padding:0 8px;font-size:15px}
 .sheetrow:active{background:#ffffff12}
 @media(min-width:600px){.app{border-left:1px solid #ffffff12;border-right:1px solid #ffffff12}}
+
+.authgate{position:absolute;inset:0;z-index:20;background:linear-gradient(160deg,#0d1b2b,#0b1420 65%);display:flex;align-items:center;justify-content:center;padding:24px;overflow:auto}
+.authcard{width:100%;max-width:420px;background:#142438;border:1px solid #ffffff14;border-radius:26px;padding:25px 21px;box-shadow:0 20px 70px #0007}
+.authbrand{display:flex;align-items:center;gap:12px;font-size:21px;font-weight:800;margin-bottom:25px}
+.authbrand .brandmark{width:46px;height:46px}
+.authcard h1{font-size:25px;margin:0 0 7px}
+.authsub{color:var(--muted);font-size:14px;margin-bottom:22px}
+.authlabel{display:block;font-size:13px;color:#b7c7d8;margin:14px 0 7px}
+.authinput{width:100%;height:51px;border:1px solid #344b63;border-radius:14px;background:#0e1b2b;color:white;padding:0 14px;outline:none;font-size:16px}
+.authinput:focus{border-color:#3989f5;box-shadow:0 0 0 3px #3989f522}
+.authprimary{width:100%;height:52px;border:0;border-radius:15px;background:linear-gradient(135deg,#4b9cff,#2874e4);font-weight:750;margin-top:20px}
+.authswitch{width:100%;border:0;background:transparent;color:#80b8ff;padding:16px 8px 2px;font-size:14px}
+.autherror{display:none;color:#ffb0b0;background:#512b35;padding:10px 12px;border-radius:12px;font-size:13px;margin-top:13px}
+.authhint{color:#8499ae;font-size:11px;line-height:1.45;margin-top:16px}
+#accountBtn{font-size:11px;font-weight:800}
 </style>
 </head>
 <body>
 <div class="app">
-<header><div class="brand"><div class="brandmark">Т</div><span>Туховичи VIP</span></div><button class="iconbtn" id="moreBtn" aria-label="Дополнительно"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button></header>
+<div class="authgate" id="authgate">
+ <div class="authcard">
+  <div class="authbrand"><div class="brandmark">Т</div><span>Туховичи VIP</span></div>
+  <h1 id="authTitle">Вход в мессенджер</h1>
+  <div class="authsub" id="authSub">Войди или создай аккаунт по логину и паролю.</div>
+  <form id="authForm">
+   <label class="authlabel" for="authLogin">Логин</label>
+   <input class="authinput" id="authLogin" maxlength="24" autocomplete="username" autocapitalize="none" placeholder="Например, frenk123" required>
+   <label class="authlabel" for="authPassword">Пароль</label>
+   <input class="authinput" id="authPassword" type="password" minlength="6" maxlength="128" autocomplete="current-password" placeholder="Не менее 6 символов" required>
+   <button class="authprimary" id="authSubmit" type="submit">Войти</button>
+  </form>
+  <button class="authswitch" id="authSwitch" type="button">Создать новый аккаунт</button>
+  <div class="autherror" id="authError" role="alert"></div>
+  <div class="authhint">Логин: латинские буквы, цифры, точка, дефис или подчёркивание. Пароль — минимум 6 символов. Почта не нужна.</div>
+ </div>
+</div>
+<header><div class="brand"><div class="brandmark">Т</div><span>Туховичи VIP</span></div><button class="iconbtn" id="accountBtn" aria-label="Аккаунт">Аккаунт</button><button class="iconbtn" id="moreBtn" aria-label="Дополнительно"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button></header>
 <main id="main">
 <div class="heading"><h1 id="pageTitle">Чаты</h1><span class="counter">Новая версия</span></div>
 <div class="search"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="search" type="search" placeholder="Поиск по чатам" autocomplete="off"></div>
@@ -84,21 +116,92 @@ h1{font-size:27px;letter-spacing:-.7px;margin:0;font-weight:780}
 <div class="toast" id="toast" role="status"></div>
 <div class="sheetback" id="sheetback"><div class="sheet"><div class="handle"></div><h2 id="sheetTitle">Действия</h2><button class="sheetrow" id="sheetAction">＋ Создать новый чат</button><button class="sheetrow" id="closeSheet">Закрыть</button></div></div>
 </div>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"><\/script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"><\/script>
 <script>
-(()=>{const $=id=>document.getElementById(id);let activeFilter='all',toastTimer;
-function toast(msg){const el=$('toast');el.textContent=msg;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2400)}
-function filter(){const q=$('search').value.trim().toLocaleLowerCase('ru');let visible=0;document.querySelectorAll('.chat').forEach(c=>{const okName=c.dataset.name.toLocaleLowerCase('ru').includes(q);const okKind=activeFilter==='all'||(activeFilter==='unread'?Number(c.dataset.unread)>0:c.dataset.kind===activeFilter);c.hidden=!(okName&&okKind);if(!c.hidden)visible++});$('empty').style.display=visible?'none':'block'}
-$('search').addEventListener('input',filter);
-$('filters').addEventListener('click',e=>{const b=e.target.closest('[data-filter]');if(!b)return;activeFilter=b.dataset.filter;document.querySelectorAll('.chip').forEach(x=>x.classList.toggle('active',x===b));filter()});
-document.querySelectorAll('.chat').forEach(c=>c.addEventListener('click',()=>toast(c.dataset.name==='Избранное'?'Избранное будет доступно после подключения аккаунтов':'Чаты и сообщения подключим следующим этапом')));
-document.querySelectorAll('.navbtn').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.navbtn').forEach(x=>x.classList.toggle('active',x===b));const page=b.dataset.page;$('pageTitle').textContent=page;if(page!=='Чаты')toast('Раздел «'+page+'» подготовлен — подключим его следующим этапом');else toast('Вы открыли чаты')}));
-function sheet(title,action){$('sheetTitle').textContent=title;$('sheetAction').textContent=action;$('sheetback').classList.add('show')}
-$('newChat').addEventListener('click',()=>sheet('Новый чат','＋ Найти собеседника'));
-$('moreBtn').addEventListener('click',()=>sheet('Меню','⚙ Настройки'));
-$('sheetAction').addEventListener('click',()=>{const t=$('sheetTitle').textContent;$('sheetback').classList.remove('show');toast(t==='Новый чат'?'Поиск пользователей подключим следующим этапом':'Настройки появятся после создания профиля')});
-$('closeSheet').addEventListener('click',()=>$('sheetback').classList.remove('show'));
-$('sheetback').addEventListener('click',e=>{if(e.target===$('sheetback'))$('sheetback').classList.remove('show')});
-document.addEventListener('keydown',e=>{if(e.key==='Escape')$('sheetback').classList.remove('show')});
+(()=>{
+ const $=id=>document.getElementById(id);
+ let activeFilter='all',toastTimer,authMode='login',auth=null;
+ const firebaseConfig={apiKey:"AIzaSyBf7y0hIK0n-zk9KD2sq_5KNR2l1PTDRSA",authDomain:"tuhochat.firebaseapp.com",projectId:"tuhochat",storageBucket:"tuhochat.firebasestorage.app",messagingSenderId:"746550053122",appId:"1:746550053122:web:3a1867d725e8bdc2f3da1b",measurementId:"G-ZBCDJFP4K3"};
+ function toast(msg){const el=$('toast');el.textContent=msg;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2600)}
+ function showAuthError(msg){$('authError').textContent=msg;$('authError').style.display='block'}
+ function clearAuthError(){$('authError').style.display='none'}
+ function setAuthMode(mode){
+  authMode=mode;clearAuthError();
+  $('authTitle').textContent=mode==='login'?'С возвращением!':'Создать аккаунт';
+  $('authSub').textContent=mode==='login'?'Войди по своему логину и паролю.':'Придумай логин и пароль для нового аккаунта.';
+  $('authSubmit').textContent=mode==='login'?'Войти':'Зарегистрироваться';
+  $('authSwitch').textContent=mode==='login'?'Создать новый аккаунт':'У меня уже есть аккаунт';
+  $('authPassword').autocomplete=mode==='login'?'current-password':'new-password';
+ }
+ function loginEmail(login){
+  const value=login.trim().toLowerCase();
+  return 'u-'+Array.from(new TextEncoder().encode(value),b=>b.toString(16).padStart(2,'0')).join('')+'@login.tuhochat.app';
+ }
+ function friendlyError(error){
+  const code=error&&error.code||'';
+  const map={
+   'auth/email-already-in-use':'Этот логин уже занят. Попробуй войти.',
+   'auth/invalid-email':'Некорректный логин.',
+   'auth/weak-password':'Пароль должен содержать не менее 6 символов.',
+   'auth/user-not-found':'Аккаунт с таким логином не найден.',
+   'auth/wrong-password':'Неверный пароль.',
+   'auth/invalid-credential':'Неверный логин или пароль.',
+   'auth/too-many-requests':'Слишком много попыток. Подожди немного.',
+   'auth/network-request-failed':'Проблема с интернетом. Повтори попытку.',
+   'auth/operation-not-allowed':'В Firebase не включён способ входа «Электронная почта/пароль». Включи его в Authentication → Способ входа.'
+  };
+  return map[code]||'Не удалось выполнить действие. '+(error&&error.message?error.message:'Попробуй ещё раз.');
+ }
+ function showSignedIn(user){
+  $('authgate').style.display='none';
+  $('accountBtn').textContent='Выйти';
+  $('accountBtn').setAttribute('aria-label','Выйти из аккаунта');
+  $('pageTitle').textContent='Чаты';
+  document.querySelectorAll('.navbtn').forEach((b,i)=>b.classList.toggle('active',i===0));
+ }
+ function showSignedOut(){
+  $('authgate').style.display='flex';
+  $('accountBtn').textContent='Аккаунт';
+  $('accountBtn').setAttribute('aria-label','Аккаунт');
+ }
+ $('authSwitch').addEventListener('click',()=>setAuthMode(authMode==='login'?'register':'login'));
+ $('authForm').addEventListener('submit',async e=>{
+  e.preventDefault();clearAuthError();
+  const login=$('authLogin').value.trim(),password=$('authPassword').value;
+  if(!/^[a-zA-Z0-9_.-]{3,24}$/.test(login)){showAuthError('Логин: от 3 до 24 символов — латинские буквы, цифры, точка, дефис или подчёркивание.');return}
+  if(password.length<6){showAuthError('Пароль должен содержать минимум 6 символов.');return}
+  $('authSubmit').disabled=true;$('authSubmit').textContent='Подождите…';
+  try{
+   const email=loginEmail(login);
+   if(authMode==='register')await auth.createUserWithEmailAndPassword(email,password);
+   else await auth.signInWithEmailAndPassword(email,password);
+  }catch(error){showAuthError(friendlyError(error))}
+  finally{$('authSubmit').disabled=false;$('authSubmit').textContent=authMode==='login'?'Войти':'Зарегистрироваться'}
+ });
+ $('accountBtn').addEventListener('click',async()=>{
+  if(!auth)return;
+  if(auth.currentUser){try{await auth.signOut();toast('Вы вышли из аккаунта')}catch(e){toast('Не удалось выйти из аккаунта')}}
+  else setAuthMode('login');
+ });
+ function filter(){const q=$('search').value.trim().toLocaleLowerCase('ru');let visible=0;document.querySelectorAll('.chat').forEach(c=>{const okName=c.dataset.name.toLocaleLowerCase('ru').includes(q);const okKind=activeFilter==='all'||(activeFilter==='unread'?Number(c.dataset.unread)>0:c.dataset.kind===activeFilter);c.hidden=!(okName&&okKind);if(!c.hidden)visible++});$('empty').style.display=visible?'none':'block'}
+ $('search').addEventListener('input',filter);
+ $('filters').addEventListener('click',e=>{const b=e.target.closest('[data-filter]');if(!b)return;activeFilter=b.dataset.filter;document.querySelectorAll('.chip').forEach(x=>x.classList.toggle('active',x===b));filter()});
+ document.querySelectorAll('.chat').forEach(c=>c.addEventListener('click',()=>toast(c.dataset.name==='Избранное'?'Избранное будет доступно после подключения сообщений':'Чаты и сообщения подключим следующим этапом')));
+ document.querySelectorAll('.navbtn').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.navbtn').forEach(x=>x.classList.toggle('active',x===b));const page=b.dataset.page;$('pageTitle').textContent=page;if(page!=='Чаты')toast('Раздел «'+page+'» подключим следующим этапом');}));
+ function sheet(title,action){$('sheetTitle').textContent=title;$('sheetAction').textContent=action;$('sheetback').classList.add('show')}
+ $('newChat').addEventListener('click',()=>sheet('Новый чат','＋ Найти собеседника'));
+ $('moreBtn').addEventListener('click',()=>sheet('Меню','⚙ Настройки'));
+ $('sheetAction').addEventListener('click',()=>{const t=$('sheetTitle').textContent;$('sheetback').classList.remove('show');toast(t==='Новый чат'?'Поиск пользователей подключим следующим этапом':'Настройки появятся после создания профиля')});
+ $('closeSheet').addEventListener('click',()=>$('sheetback').classList.remove('show'));
+ $('sheetback').addEventListener('click',e=>{if(e.target===$('sheetback'))$('sheetback').classList.remove('show')});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape')$('sheetback').classList.remove('show')});
+ try{
+  if(!window.firebase){showAuthError('Не удалось загрузить Firebase. Проверь интернет и обнови страницу.');return}
+  firebase.initializeApp(firebaseConfig);auth=firebase.auth();
+  auth.onAuthStateChanged(user=>{if(user)showSignedIn(user);else showSignedOut()});
+ }catch(error){showAuthError('Ошибка запуска Firebase: '+error.message);showSignedOut()}
 })();
 </script>
 </body>
