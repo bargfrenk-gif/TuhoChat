@@ -37,7 +37,7 @@ main{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:17px 
 .app[data-theme="light"] .authswitch{color:#236bc4}
 
 @media(min-width:600px){.app{border-left:1px solid #ffffff12;border-right:1px solid #ffffff12}}
-</style>
+.avatar{position:relative;overflow:hidden;isolation:isolate}.avatar img{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover;border-radius:inherit;background:var(--surface2);z-index:1}.profile-avatar{width:76px;height:76px;flex:none}.profile-avatar img{object-position:center}</style>
 </head>
 <body><div class="app">
 <div class="authgate" id="authgate"><div class="authcard">
@@ -65,7 +65,7 @@ const firebaseConfig={apiKey:"AIzaSyBf7y0hIK0n-zk9KD2sq_5KNR2l1PTDRSA",authDomai
 const toast=m=>{const e=$('toast');e.textContent=m;e.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>e.classList.remove('show'),2800)};
 const norm=s=>s.trim().normalize('NFC').toLowerCase();
 const shownName=p=>(p&&typeof p.displayName==='string'&&p.displayName.trim())||p?.username||'Пользователь';
-function colorAvatar(el,name,photoURL){let hash=0;for(let i=0;i<name.length;i++)hash=(hash*31+name.charCodeAt(i))|0;const hue=Math.abs(hash)%360;el.style.background='linear-gradient(145deg,hsl('+hue+' 58% 55%),hsl('+((hue+34)%360)+' 62% 34%))';el.textContent=(name[0]||'?').toUpperCase();if(photoURL){const img=document.createElement('img');img.src=photoURL;img.alt='';img.loading='lazy';img.onerror=()=>{img.remove();el.textContent=(name[0]||'?').toUpperCase()};el.textContent='';el.append(img)}}
+function colorAvatar(el,name,photoURL){let hash=0;for(let i=0;i<name.length;i++)hash=(hash*31+name.charCodeAt(i))|0;const hue=Math.abs(hash)%360;const fallback=(name[0]||'?').toUpperCase();el.replaceChildren();el.style.background='linear-gradient(145deg,hsl('+hue+' 58% 55%),hsl('+((hue+34)%360)+' 62% 34%))';el.textContent=fallback;if(photoURL){el.textContent='';el.style.background='var(--surface2)';const img=document.createElement('img');img.alt='';img.decoding='async';img.draggable=false;img.onload=()=>{img.style.opacity='1'};img.onerror=()=>{img.remove();el.style.background='linear-gradient(145deg,hsl('+hue+' 58% 55%),hsl('+((hue+34)%360)+' 62% 34%))';el.textContent=fallback};img.style.opacity='0';img.style.transition='opacity .12s ease';img.src=photoURL;el.appendChild(img)}}
 function loginEmail(login){const v=norm(login);return 'u-'+Array.from(new TextEncoder().encode(v),b=>b.toString(16).padStart(2,'0')).join('')+'@login.tuhochat.app'}
 function decodeLogin(email){try{const h=email.split('@')[0].slice(2);if(!/^(?:[0-9a-f]{2})+$/.test(h))return '';const bytes=new Uint8Array(h.match(/.{2}/g).map(x=>parseInt(x,16)));return new TextDecoder().decode(bytes)}catch(e){return ''}}
 function authError(e){const m={'auth/email-already-in-use':'Этот логин уже занят.','auth/user-not-found':'Аккаунт не найден.','auth/wrong-password':'Неверный пароль.','auth/invalid-credential':'Неверный логин или пароль.','auth/too-many-requests':'Слишком много попыток. Подожди.','auth/network-request-failed':'Проверь подключение к интернету.','auth/operation-not-allowed':'В Firebase не включён вход по паролю.','permission-denied':'База данных отклонила запрос. Проверь правила Firestore.','unavailable':'База данных временно недоступна.'};return m[e.code]||e.message||'Неизвестная ошибка'}
