@@ -48,10 +48,16 @@ service cloud.firestore {
             'username',
             'usernameLower',
             'displayName',
-            'displayNameLower'
+            'displayNameLower',
+            'photoURL'
           ])
         && request.resource.data.username is string
         && request.resource.data.usernameLower is string
+        && (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['photoURL'])
+          || request.resource.data.photoURL == null
+          || (request.resource.data.photoURL is string && request.resource.data.photoURL.size() <= 2000)
+        )
         && (
           !request.resource.data.diff(resource.data)
             .affectedKeys()
