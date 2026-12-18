@@ -19,7 +19,8 @@
 <p class="sub">Твой круг общения. Всегда на связи.</p>
 <form id="authForm">
 <input id="name" class="field hidden" autocomplete="name" maxlength="40" placeholder="Твоё имя">
-<input id="email" class="field" type="email" autocomplete="email" placeholder="Электронная почта" required>
+<input id="email" class="field" type="text" inputmode="text" autocomplete="username" maxlength="40" placeholder="Логин — любые символы" required>
+<p class="sub" style="font-size:12px;margin:0 0 8px">Почта не нужна. Придумай любой логин.</p>
 <input id="password" class="field" type="password" autocomplete="current-password" minlength="6" placeholder="Пароль" required>
 <button id="submit" class="primary" type="submit">Войти</button>
 </form>
@@ -33,10 +34,13 @@ import {initializeApp} from "https://www.gstatic.com/firebasejs/11.10.0/firebase
 import {getAuth,onAuthStateChanged,createUserWithEmailAndPassword,signInWithEmailAndPassword,updateProfile} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 const config={apiKey:"AIzaSyDdgsVu6AA3W5sRiE4U4pX-VCjvd8pENog",authDomain:"tuhochat.firebaseapp.com",projectId:"tuhochat"};
 const auth=getAuth(initializeApp(config));
+// Firebase Auth требует email, поэтому логин кодируется в служебный адрес.
+// Реальная почта пользователю не нужна и письма не отправляются.
+const loginToEmail=login=>{const bytes=new TextEncoder().encode(login.trim());let hex="";for(const b of bytes)hex+=b.toString(16).padStart(2,"0");return "u"+hex+"@tuhochat-login.com";};
 const $=id=>document.getElementById(id);
 let signup=false;
 $("switch").addEventListener("click",()=>{signup=!signup;$("name").classList.toggle("hidden",!signup);$("name").required=signup;$("submit").textContent=signup?"Создать аккаунт":"Войти";$("switchText").textContent=signup?"Уже есть аккаунт?":"Впервые здесь?";$("switch").textContent=signup?"Войти":"Создать аккаунт";$("error").textContent=""});
-$("authForm").addEventListener("submit",async e=>{e.preventDefault();$("submit").disabled=true;$("error").textContent="";try{const email=$("email").value.trim(),password=$("password").value;if(signup){const name=$("name").value.trim();if(!name)throw Error("Укажи имя.");const result=await createUserWithEmailAndPassword(auth,email,password);await updateProfile(result.user,{displayName:name});}else{await signInWithEmailAndPassword(auth,email,password);}}catch(err){const messages={"auth/email-already-in-use":"Этот email уже зарегистрирован.","auth/invalid-email":"Проверь адрес электронной почты.","auth/weak-password":"Пароль должен содержать минимум 6 символов.","auth/invalid-credential":"Неверная почта или пароль.","auth/too-many-requests":"Слишком много попыток. Попробуй позже."};$("error").textContent=messages[err.code]||err.message||"Не удалось выполнить вход.";}finally{$("submit").disabled=false}});
+$("authForm").addEventListener("submit",async e=>{e.preventDefault();$("submit").disabled=true;$("error").textContent="";try{const login=$("email").value.trim(),password=$("password").value;if(!login)throw Error("Введи логин.");if(login.length>40)throw Error("Логин должен быть не длиннее 40 символов.");const email=loginToEmail(login);if(signup){const name=$("name").value.trim()||login;const result=await createUserWithEmailAndPassword(auth,email,password);await updateProfile(result.user,{displayName:name});}else{await signInWithEmailAndPassword(auth,email,password);}}catch(err){const messages={"auth/email-already-in-use":"Этот логин уже занят.","auth/invalid-email":"Не удалось обработать логин.","auth/weak-password":"Пароль должен содержать минимум 6 символов.","auth/invalid-credential":"Неверный логин или пароль.","auth/too-many-requests":"Слишком много попыток. Попробуй позже."};$("error").textContent=messages[err.code]||err.message||"Не удалось выполнить вход.";}finally{$("submit").disabled=false}});
 onAuthStateChanged(auth,user=>{if(user){$("error").textContent="Вход выполнен. Следующий этап — подключение чатов и профиля.";}});
 </script>
 </body>
