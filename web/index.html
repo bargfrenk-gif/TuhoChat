@@ -1,28 +1,105 @@
 <!doctype html>
 <html lang="ru">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#17212b">
-  <title>Туховичи VIP Чат</title>
-  <style>
-    :root{color-scheme:dark;--bg:#0e1621;--panel:#17212b;--text:#f5f7fa;--muted:#8b9baa;--accent:#3390ec}
-    *{box-sizing:border-box}
-    body{margin:0;min-height:100svh;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;display:grid;place-items:center;padding:24px}
-    main{width:min(100%,440px);padding:36px 26px;text-align:center;background:var(--panel);border:1px solid #263544;border-radius:24px;box-shadow:0 18px 60px #0004}
-    .logo{width:68px;height:68px;margin:0 auto 22px;border-radius:22px;background:var(--accent);display:grid;place-items:center;font-size:30px;font-weight:800}
-    h1{font-size:clamp(24px,6vw,32px);line-height:1.2;margin:0 0 12px}
-    p{margin:0;color:var(--muted)}
-    .status{display:inline-flex;align-items:center;gap:9px;margin-top:28px;padding:9px 14px;border-radius:999px;background:#223447;color:#b9d9f8;font-size:13px}
-    .dot{width:8px;height:8px;border-radius:50%;background:#55c98a}
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#101b2a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Туховичи VIP Чат</title>
+<style>
+:root{color-scheme:dark;--bg:#0c1522;--surface:#142235;--surface2:#1b2d43;--line:#263b52;--text:#f5f8fc;--muted:#91a4b8;--blue:#3989f5;--green:#36c98b;--safe-top:env(safe-area-inset-top,0px);--safe-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--text);font:16px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",sans-serif;overscroll-behavior:none}
+button,input{font:inherit}button{color:inherit;cursor:pointer;touch-action:manipulation}
+.app{height:100dvh;min-height:100%;display:flex;flex-direction:column;padding-top:var(--safe-top);padding-bottom:var(--safe-bottom);max-width:560px;margin:auto;background:var(--bg);position:relative}
+header{height:62px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 18px;border-bottom:1px solid #ffffff0d}
+.brand{display:flex;align-items:center;gap:11px;font-weight:750;font-size:19px;letter-spacing:-.4px}
+.brandmark{width:38px;height:38px;border-radius:14px;background:linear-gradient(145deg,#54a4ff,#2367d8);display:grid;place-items:center;font-size:19px;box-shadow:0 5px 16px #2878e844}
+.iconbtn{width:44px;height:44px;border:0;border-radius:15px;background:transparent;display:grid;place-items:center;color:#c7d6e6}
+.iconbtn:active,.navbtn:active,.chat:active,.primary:active{transform:scale(.96);background:#ffffff12}
+.icon{width:22px;height:22px;display:block}
+main{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:18px 14px 22px;scrollbar-width:none}main::-webkit-scrollbar{display:none}
+.heading{display:flex;align-items:center;justify-content:space-between;margin:2px 4px 16px}
+h1{font-size:27px;letter-spacing:-.7px;margin:0;font-weight:780}
+.counter{font-size:12px;color:var(--muted);background:var(--surface2);padding:6px 10px;border-radius:20px}
+.search{height:48px;border-radius:16px;background:var(--surface);display:flex;align-items:center;gap:10px;padding:0 14px;margin-bottom:17px;border:1px solid #ffffff08}
+.search svg{color:var(--muted);flex:none}.search input{width:100%;border:0;outline:0;background:none;color:var(--text);font-size:16px;min-width:0}.search input::placeholder{color:#8193a7}
+.filters{display:flex;gap:8px;overflow:auto;scrollbar-width:none;margin:0 0 15px;padding-bottom:2px}.filters::-webkit-scrollbar{display:none}
+.chip{white-space:nowrap;border:1px solid var(--line);background:transparent;color:var(--muted);padding:8px 15px;border-radius:22px;font-size:13px;font-weight:650}
+.chip.active{background:#2c77d9;color:white;border-color:#2c77d9}
+.sectionlabel{font-size:12px;text-transform:uppercase;letter-spacing:1px;color:#71869c;font-weight:750;margin:18px 7px 8px}
+.chatlist{display:flex;flex-direction:column;gap:3px}
+.chat{width:100%;display:flex;align-items:center;gap:12px;text-align:left;border:0;background:transparent;padding:11px 8px;border-radius:17px;min-height:76px}
+.avatar{width:53px;height:53px;flex:none;border-radius:50%;display:grid;place-items:center;font-size:19px;font-weight:750;background:linear-gradient(145deg,#557fb4,#31547c);position:relative}
+.avatar.purple{background:linear-gradient(145deg,#9b78d5,#60469a)}.avatar.green{background:linear-gradient(145deg,#44b99a,#23775e)}.avatar.orange{background:linear-gradient(145deg,#e6a45c,#a65b36)}
+.avatar.online:after{content:"";position:absolute;width:11px;height:11px;border-radius:50%;background:var(--green);right:0;bottom:1px;border:2px solid var(--bg)}
+.chatinfo{min-width:0;flex:1;border-bottom:1px solid #ffffff0b;padding:0 0 11px}
+.chatline{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:5px}
+.chatname{font-weight:680;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.time{font-size:11px;color:var(--muted);flex:none}
+.preview{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.badgecount{background:var(--blue);color:white;border-radius:20px;min-width:20px;height:20px;padding:0 6px;display:grid;place-items:center;font-size:11px;font-weight:750;flex:none}
+.empty{display:none;text-align:center;padding:58px 20px;color:var(--muted)}
+.empty .emptyicon{font-size:42px;margin-bottom:12px}
+.bottom{height:calc(68px + var(--safe-bottom));padding:6px 10px var(--safe-bottom);flex:none;background:#111e2d;border-top:1px solid #ffffff10;display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.navbtn{border:0;background:transparent;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:#8296aa;font-size:10px;font-weight:650}
+.navbtn svg{width:22px;height:22px}.navbtn.active{color:#65aaff}
+.fab{position:absolute;right:20px;bottom:calc(83px + var(--safe-bottom));width:58px;height:58px;border:0;border-radius:20px;background:linear-gradient(145deg,#4b9cff,#2874e4);box-shadow:0 9px 24px #1d65ca66;display:grid;place-items:center}
+.fab svg{width:25px;height:25px}
+.toast{position:absolute;left:18px;right:18px;bottom:calc(82px + var(--safe-bottom));background:#263a50;border:1px solid #49617a;color:white;padding:13px 16px;border-radius:14px;font-size:13px;text-align:center;opacity:0;transform:translateY(12px);pointer-events:none;transition:.22s;z-index:5}
+.toast.show{opacity:1;transform:translateY(0)}
+.sheetback{display:none;position:absolute;inset:0;background:#0009;z-index:8;align-items:flex-end}
+.sheetback.show{display:flex}
+.sheet{width:100%;background:#17283b;border-radius:24px 24px 0 0;padding:12px 20px calc(22px + var(--safe-bottom));border-top:1px solid #ffffff20}
+.handle{width:38px;height:4px;border-radius:5px;background:#60758a;margin:0 auto 18px}
+.sheet h2{font-size:19px;margin:0 0 14px}
+.sheetrow{width:100%;height:52px;border:0;background:transparent;display:flex;align-items:center;gap:13px;text-align:left;border-radius:13px;padding:0 8px;font-size:15px}
+.sheetrow:active{background:#ffffff12}
+@media(min-width:600px){.app{border-left:1px solid #ffffff12;border-right:1px solid #ffffff12}}
+</style>
 </head>
 <body>
-  <main>
-    <div class="logo" aria-hidden="true">Т</div>
-    <h1>Туховичи VIP Чат</h1>
-    <p>Новая версия начинается с чистого листа.</p>
-    <div class="status"><span class="dot"></span>Новая основа проекта</div>
-  </main>
+<div class="app">
+<header><div class="brand"><div class="brandmark">Т</div><span>Туховичи VIP</span></div><button class="iconbtn" id="moreBtn" aria-label="Дополнительно"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button></header>
+<main id="main">
+<div class="heading"><h1 id="pageTitle">Чаты</h1><span class="counter">Новая версия</span></div>
+<div class="search"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="search" type="search" placeholder="Поиск по чатам" autocomplete="off"></div>
+<div class="filters" id="filters"><button class="chip active" data-filter="all">Все</button><button class="chip" data-filter="unread">Непрочитанные</button><button class="chip" data-filter="personal">Личные</button><button class="chip" data-filter="groups">Группы</button></div>
+<div class="sectionlabel">Недавние</div>
+<div class="chatlist" id="chatlist">
+<button class="chat" data-name="Избранное" data-kind="personal" data-unread="0"><div class="avatar">★</div><div class="chatinfo"><div class="chatline"><span class="chatname">Избранное</span><span class="time">—</span></div><div class="preview">Ваши сохранённые сообщения</div></div></button>
+<button class="chat" data-name="Общий чат" data-kind="groups" data-unread="3"><div class="avatar green">О</div><div class="chatinfo"><div class="chatline"><span class="chatname">Общий чат</span><span class="time">—</span></div><div class="preview">Групповой чат появится после подключения</div></div><span class="badgecount">3</span></button>
+<button class="chat" data-name="Новый диалог" data-kind="personal" data-unread="0"><div class="avatar purple">+</div><div class="chatinfo"><div class="chatline"><span class="chatname">Новый диалог</span><span class="time">—</span></div><div class="preview">Найдите собеседника, когда появится поиск пользователей</div></div></button>
+</div>
+<div class="empty" id="empty"><div class="emptyicon">⌕</div><b>Ничего не найдено</b><div>Попробуйте изменить запрос</div></div>
+</main>
+<button class="fab" id="newChat" aria-label="Новый чат"><svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+<nav class="bottom" aria-label="Главная навигация">
+<button class="navbtn active" data-page="Чаты"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8z"/></svg>Чаты</button>
+<button class="navbtn" data-page="Контакты"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM20 8v6m3-3h-6"/></svg>Контакты</button>
+<button class="navbtn" data-page="Звонки"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.4 19.4 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7l.5 2.8a2 2 0 0 1-.6 1.7L7.7 9.5a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 1.7-.6l2.8.5a2 2 0 0 1 1.7 2z"/></svg>Звонки</button>
+<button class="navbtn" data-page="Профиль"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Профиль</button>
+</nav>
+<div class="toast" id="toast" role="status"></div>
+<div class="sheetback" id="sheetback"><div class="sheet"><div class="handle"></div><h2 id="sheetTitle">Действия</h2><button class="sheetrow" id="sheetAction">＋ Создать новый чат</button><button class="sheetrow" id="closeSheet">Закрыть</button></div></div>
+</div>
+<script>
+(()=>{const $=id=>document.getElementById(id);let activeFilter='all',toastTimer;
+function toast(msg){const el=$('toast');el.textContent=msg;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2400)}
+function filter(){const q=$('search').value.trim().toLocaleLowerCase('ru');let visible=0;document.querySelectorAll('.chat').forEach(c=>{const okName=c.dataset.name.toLocaleLowerCase('ru').includes(q);const okKind=activeFilter==='all'||(activeFilter==='unread'?Number(c.dataset.unread)>0:c.dataset.kind===activeFilter);c.hidden=!(okName&&okKind);if(!c.hidden)visible++});$('empty').style.display=visible?'none':'block'}
+$('search').addEventListener('input',filter);
+$('filters').addEventListener('click',e=>{const b=e.target.closest('[data-filter]');if(!b)return;activeFilter=b.dataset.filter;document.querySelectorAll('.chip').forEach(x=>x.classList.toggle('active',x===b));filter()});
+document.querySelectorAll('.chat').forEach(c=>c.addEventListener('click',()=>toast(c.dataset.name==='Избранное'?'Избранное будет доступно после подключения аккаунтов':'Чаты и сообщения подключим следующим этапом')));
+document.querySelectorAll('.navbtn').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.navbtn').forEach(x=>x.classList.toggle('active',x===b));const page=b.dataset.page;$('pageTitle').textContent=page;if(page!=='Чаты')toast('Раздел «'+page+'» подготовлен — подключим его следующим этапом');else toast('Вы открыли чаты')}));
+function sheet(title,action){$('sheetTitle').textContent=title;$('sheetAction').textContent=action;$('sheetback').classList.add('show')}
+$('newChat').addEventListener('click',()=>sheet('Новый чат','＋ Найти собеседника'));
+$('moreBtn').addEventListener('click',()=>sheet('Меню','⚙ Настройки'));
+$('sheetAction').addEventListener('click',()=>{const t=$('sheetTitle').textContent;$('sheetback').classList.remove('show');toast(t==='Новый чат'?'Поиск пользователей подключим следующим этапом':'Настройки появятся после создания профиля')});
+$('closeSheet').addEventListener('click',()=>$('sheetback').classList.remove('show'));
+$('sheetback').addEventListener('click',e=>{if(e.target===$('sheetback'))$('sheetback').classList.remove('show')});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('sheetback').classList.remove('show')});
+})();
+</script>
 </body>
 </html>
