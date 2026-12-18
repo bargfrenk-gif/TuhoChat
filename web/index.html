@@ -83,14 +83,14 @@ h1{font-size:27px;letter-spacing:-.7px;margin:0;font-weight:780}
   <div class="authsub" id="authSub">Войди или создай аккаунт по логину и паролю.</div>
   <form id="authForm">
    <label class="authlabel" for="authLogin">Логин</label>
-   <input class="authinput" id="authLogin" maxlength="24" autocomplete="username" autocapitalize="none" placeholder="Например, frenk123" required>
+   <input class="authinput" id="authLogin" maxlength="24" autocomplete="username" autocapitalize="none" placeholder="Например, камарат123" required>
    <label class="authlabel" for="authPassword">Пароль</label>
    <input class="authinput" id="authPassword" type="password" minlength="6" maxlength="128" autocomplete="current-password" placeholder="Не менее 6 символов" required>
    <button class="authprimary" id="authSubmit" type="submit">Войти</button>
   </form>
   <button class="authswitch" id="authSwitch" type="button">Создать новый аккаунт</button>
   <div class="autherror" id="authError" role="alert"></div>
-  <div class="authhint">Логин: латинские буквы, цифры, точка, дефис или подчёркивание. Пароль — минимум 6 символов. Почта не нужна.</div>
+  <div class="authhint">Логин: русские или латинские буквы, цифры, точка, дефис или подчёркивание. Пароль — минимум 6 символов. Почта не нужна.</div>
  </div>
 </div>
 <header><div class="brand"><div class="brandmark">Т</div><span>Туховичи VIP</span></div><button class="iconbtn" id="accountBtn" aria-label="Аккаунт">Аккаунт</button><button class="iconbtn" id="moreBtn" aria-label="Дополнительно"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button></header>
@@ -170,7 +170,7 @@ h1{font-size:27px;letter-spacing:-.7px;margin:0;font-weight:780}
  $('authForm').addEventListener('submit',async e=>{
   e.preventDefault();clearAuthError();
   const login=$('authLogin').value.trim(),password=$('authPassword').value;
-  if(!/^[a-zA-Z0-9_.-]{3,24}$/.test(login)){showAuthError('Логин: от 3 до 24 символов — латинские буквы, цифры, точка, дефис или подчёркивание.');return}
+  if(!/^[a-zA-Zа-яА-ЯёЁ0-9_.-]{3,24}$/.test(login)){showAuthError('Логин: от 3 до 24 символов — русские или латинские буквы, цифры, точка, дефис или подчёркивание.');return}
   if(password.length<6){showAuthError('Пароль должен содержать минимум 6 символов.');return}
   $('authSubmit').disabled=true;$('authSubmit').textContent='Подождите…';
   try{
