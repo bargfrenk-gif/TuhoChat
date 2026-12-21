@@ -21,6 +21,33 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7.0.1
 
+      - name: Validate frontend
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const html = fs.readFileSync('web/index.html', 'utf8');
+          const manifest = JSON.parse(fs.readFileSync('web/manifest.webmanifest', 'utf8'));
+          const script = (html.match(/<script>([\\s\\S]*?)<\\/script>/) || [])[1];
+          if (!script) throw new Error('Inline app script is missing');
+          new Function(script);
+          if (!html.includes('rel="manifest" href="./manifest.webmanifest"')) throw new Error('Manifest link is missing');
+          if (!html.includes('rel="icon"')) throw new Error('App icon link is missing');
+          if (!manifest.name || manifest.display !== 'standalone') throw new Error('Manifest metadata is incomplete');
+          for (const icon of manifest.icons || []) {
+            const iconPath = path.resolve('web', icon.src);
+            if (!iconPath.startsWith(path.resolve('web') + path.sep) || !fs.existsSync(iconPath)) {
+              throw new Error('Manifest icon is missing: ' + icon.src);
+            }
+          }
+          const ids = [...html.matchAll(/\\sid="([^"]+)"/g)].map(match => match[1]);
+          if (new Set(ids).size !== ids.length) throw new Error('Duplicate HTML id found');
+          const referenced = [...script.matchAll(/\\$\\(['"]([^'"]+)['"]\\)/g)].map(match => match[1]);
+          const missing = [...new Set(referenced.filter(id => !ids.includes(id)))];
+          if (missing.length) throw new Error('Missing HTML elements: ' + missing.join(', '));
+          console.log('Frontend checks passed: JavaScript, manifest, icon, and element references.');
+          NODE
+
       - name: Upload website
         uses: actions/upload-pages-artifact@v5.0.0
         with:
