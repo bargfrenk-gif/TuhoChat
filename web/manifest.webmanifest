@@ -1,0 +1,20 @@
+{
+  "name": "Туховичи VIP Чат",
+  "short_name": "Туховичи VIP",
+  "description": "Личный мессенджер для общения с друзьями.",
+  "lang": "ru",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0c1522",
+  "theme_color": "#101b2a",
+  "icons": [
+    {
+      "src": "./app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
